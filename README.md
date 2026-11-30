@@ -4,7 +4,7 @@ When an LLM agent pauses (for a tool call, or while other agents take their turn
 KV cache stay in GPU memory, be compressed, or be evicted, and can that choice come with a
 guarantee instead of a guess?
 
-Work-in-progress report (November 2026): [paper/ForkKV_WIP_Report.pdf](paper/ForkKV_WIP_Report.pdf).
+**Technical report (work in progress, November 2026):** [Keep, Compress, or Evict: Fork-Aware KV-Cache Management for Multi-Agent LLM Serving](paper/ForkKV_WIP_Report.pdf). Results so far come from the simulator; SGLang GPU validation is in progress.
 
 This repository builds the pieces needed to answer that on a real 13-agent workload:
 
@@ -75,8 +75,14 @@ text: only token counts, timing, and truncated SHA-256 hashes of token blocks.
 
 ## Related work
 
+- InferCept (Abhyankar et al., ICML 2024): preserve, swap or discard KV during tool-call pauses.
+  [arXiv:2402.01869](https://arxiv.org/abs/2402.01869)
 - Continuum (Li et al., 2025): KV time-to-live for multi-turn agents; `continuum_style` here is
-  a reimplementation of the idea, not the authors' code.
+  a reimplementation of the idea, not the authors' code. [arXiv:2511.02230](https://arxiv.org/abs/2511.02230)
+- KVFlow (Pan et al., NeurIPS 2025): workflow-aware eviction by steps-to-execution, with prefetching.
+  [arXiv:2507.07400](https://arxiv.org/abs/2507.07400)
+- Zhang et al. (2026): learning agent execution for KV-cache management.
+  [arXiv:2608.14624](https://arxiv.org/abs/2608.14624)
 - Karlin, Manasse, McGeoch, Owicki (1994): randomized ski rental, e/(e−1).
 - Purohit, Svitkina, Kumar (NeurIPS 2018): learning-augmented ski rental (robustness clamp).
 - SGLang RadixAttention; FlashInfer cascade attention.
