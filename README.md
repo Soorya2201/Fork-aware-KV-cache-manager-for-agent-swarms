@@ -4,6 +4,8 @@ When an LLM agent pauses (for a tool call, or while other agents take their turn
 KV cache stay in GPU memory, be compressed, or be evicted, and can that choice come with a
 guarantee instead of a guess?
 
+Work-in-progress report (November 2026): [paper/ForkKV_WIP_Report.pdf](paper/ForkKV_WIP_Report.pdf).
+
 This repository builds the pieces needed to answer that on a real 13-agent workload:
 
 | Part | What it is | Where | Status |
