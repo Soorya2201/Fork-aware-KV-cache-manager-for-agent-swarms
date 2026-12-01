@@ -13,6 +13,11 @@ uv pip install pandas numpy matplotlib scipy orjson transformers jinja2 openai p
 # for V100 and would break SGLang)
 uv pip install python-docx huggingface_hub
 # huggingface-cli was removed from huggingface_hub; the Python API works in every version
+# CUDA compiler for FlashInfer's JIT kernels, in case no CARC cuda module works (slurm/lib.sh
+# looks for a module first). Headers from the runtime/cccl wheels are linked next to nvcc.
+uv pip install "nvidia-cuda-nvcc-cu12==12.8.*" "nvidia-cuda-runtime-cu12==12.8.*" "nvidia-cuda-cccl-cu12==12.8.*" \
+  || echo "pip CUDA toolkit not installed (servers fall back to the Triton backend)"
+python slurm/link_pip_cuda.py || echo "could not link CUDA headers"
 python -c "from huggingface_hub import snapshot_download as d; print(d('$MODEL'))"
 python - <<'PY'
 import torch, sglang

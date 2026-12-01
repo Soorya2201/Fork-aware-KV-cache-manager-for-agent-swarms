@@ -4,16 +4,17 @@ One script submits every GPU job in order. The last job pushes the results to th
 data repo (`Soorya2201/forkcache-data`). Nothing workload-derived goes to this public repo.
 
 ```
-fc_setup ──┬── fc_prefill ──┐
-           ├── fc_replay ───┼── fc_policies ──┐
-           ├── fc_kernel    │                 │
-           ├── fc_compress  │                 ├── fc_publish  -> private data repo
-           └── fc_trace7b ──┴─────────────────┘
+fc_setup ── fc_probe ──┬── fc_prefill ──┐
+                       ├── fc_replay ───┼── fc_policies ──┐
+                       ├── fc_kernel    │                 │
+                       ├── fc_compress  │                 ├── fc_publish  -> private data repo
+                       └── fc_trace7b ──┴─────────────────┘
 ```
 
 | Job | What it produces | Time |
 |---|---|---|
 | fc_setup | uv venv, SGLang, Qwen2.5-7B weights (skipped once done) | ~30 min, once |
+| fc_probe | tries every SGLang configuration (below), the eviction plugin and a 1-session replay; table in `results/probe_<job>.txt` | ~30 min |
 | fc_prefill | prefill curve R(L), 512–32K tokens: `results/prefill/<gpu>_qwen7b_curve.json` | ~20 min |
 | fc_replay | V100 trace replayed on SGLang: radix off, radix on, radix on with a capped pool | ~3 h |
 | fc_policies | LRU vs skirental vs distaware inside SGLang, capped pool | ~3 h |
@@ -58,6 +59,21 @@ squeue -u $USER                           # watch; logs in logs/
 
 When `fc_publish` finishes, the results are in the data repo under `carc_runs/<time>/`.
 If it failed (for example no internet on the CPU node), run `bash slurm/publish.sh` on the login node.
+
+## Server fallbacks (slurm/lib.sh)
+
+FlashInfer compiles kernels on first use and needs `nvcc`, which compute nodes do not have
+on PATH. `lib.sh` looks for it in this order: already on PATH, a CARC `cuda/12.x` module
+(set `CUDA_MODULE` in `carc.env` to force one), the pip CUDA toolkit `setup_env.sh` installs
+into the venv. Then every server start tries these flag sets until one comes up:
+
+1. default (FlashInfer; skipped when no nvcc)
+2. `--attention-backend triton --sampling-backend pytorch`
+3. the same with CUDA graphs off
+4. `--attention-backend torch_native`, CUDA graphs off
+
+The working set is saved in `logs/server_flags_ok.txt` and tried first by later jobs; each
+result file records the flags it ran with.
 
 ## If something fails
 

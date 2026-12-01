@@ -7,11 +7,16 @@ forking it. A node whose KV has been idle for less than its keep threshold is
 when nothing else is left, earliest deadline first. This matches budget mode of
 forkcache-sim's ski_rental policy, so simulator and server can be compared.
 
-  --radix-eviction-policy skirental
-  --radix-eviction-policy-config '{"b": 5.1e-5, "c": 1.2e-10, "pool_tokens": 300000}'
+  FORKCACHE_EVICTION_CONFIG='{"b": 5.1e-5, "c": 1.2e-10, "pool_tokens": 300000}' \
+    python -m sglang.launch_server ... --radix-eviction-policy skirental
 
-  --radix-eviction-policy distaware
-  --radix-eviction-policy-config '{"thresholds": [[1024, 12.0], [4096, 30.0], [1e12, 0.0]]}'
+  FORKCACHE_EVICTION_CONFIG='{"thresholds": [[1024, 12.0], [4096, 30.0], [1e12, 0.0]]}' \
+    python -m sglang.launch_server ... --radix-eviction-policy distaware
+
+SGLang (checked against 0.5.10) has no strategy registry and no config flag: the policy
+name is matched in RadixCache.__init__. register() adds the two names to the CLI choices
+and wraps RadixCache.__init__ (builds the cache as "lru", then swaps in our strategy).
+The config comes from the environment variable above.
 
 b, c: prefill curve R(L) = a + bL + cL^2 in seconds (bench/prefill_curve.py; a is unused).
 pool_tokens: KV pool size (SGLang logs it as max_total_num_tokens); sets c_mem = 1/pool_tokens.
@@ -21,6 +26,10 @@ thresholds: [[L_upper, theta_seconds], ...] fitted offline (theta 0 = never pin)
 from __future__ import annotations
 
 import bisect
+import dataclasses
+import json
+import os
+import sys
 import time
 from typing import Tuple
 
@@ -75,14 +84,42 @@ class DistAwareStrategy(EvictionStrategy):
         return (0, node.last_access_time)
 
 
+CONFIG_ENV = "FORKCACHE_EVICTION_CONFIG"
+POLICIES = ("skirental", "distaware")
+
+
+def make_strategy(name: str, cfg: dict | None = None) -> EvictionStrategy:
+    cfg = json.loads(os.environ.get(CONFIG_ENV, "{}")) if cfg is None else cfg
+    if name == "skirental":
+        return SkiRentalStrategy(**cfg)
+    if name == "distaware":
+        return DistAwareStrategy(cfg["thresholds"])
+    raise ValueError(name)
+
+
 def register() -> None:
-    from sglang.srt.mem_cache import utils
-    utils._EVICTION_POLICY_FACTORIES.setdefault("skirental", SkiRentalStrategy)
-    utils._EVICTION_POLICY_FACTORIES.setdefault("distaware", DistAwareStrategy)
-    try:
-        from sglang.srt.arg_groups import choices
-        for name in ("skirental", "distaware"):
-            if name not in choices.RADIX_EVICTION_POLICY_CHOICES:
-                choices.RADIX_EVICTION_POLICY_CHOICES.append(name)
-    except ImportError:
-        pass
+    """Make --radix-eviction-policy skirental|distaware work in an unmodified SGLang."""
+    import sglang.srt.server_args as sa
+    new = [n for n in POLICIES if n not in sa.RADIX_EVICTION_POLICY_CHOICES]
+    if hasattr(sa, "add_radix_eviction_policy_choices"):
+        sa.add_radix_eviction_policy_choices(new)
+    else:
+        sa.RADIX_EVICTION_POLICY_CHOICES.extend(new)
+
+    from sglang.srt.mem_cache import radix_cache as rc
+    orig = rc.RadixCache.__init__
+    if getattr(orig, "_forkcache", False):
+        return
+
+    def __init__(self, params, *a, **kw):
+        name = (getattr(params, "eviction_policy", None) or "lru").lower()
+        if name not in POLICIES:
+            return orig(self, params, *a, **kw)
+        orig(self, dataclasses.replace(params, eviction_policy="lru"), *a, **kw)
+        self.eviction_policy = name
+        self.eviction_strategy = make_strategy(name)
+        print(f"[forkcache] radix eviction policy {name}: {os.environ.get(CONFIG_ENV, '{}')}",
+              file=sys.stderr, flush=True)
+
+    __init__._forkcache = True
+    rc.RadixCache.__init__ = __init__

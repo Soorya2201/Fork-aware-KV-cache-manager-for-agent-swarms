@@ -83,17 +83,25 @@ def set_tensor(cache, i, kind, t):
         cache.value_cache[i] = t
 
 
-def quant_dequant(x: torch.Tensor, scheme: str) -> torch.Tensor:
-    """x: [batch, heads, seq, head_dim]. Returns the dequantized tensor (same dtype)."""
+def quant_dequant(x: torch.Tensor, scheme: str, kind: str = "v") -> torch.Tensor:
+    """x: [batch, heads, seq, head_dim]. Returns the dequantized tensor (same dtype).
+
+    int8 / fp8: one scale per token and head (amax over head_dim).
+    int8_kc / fp8_kc: keys get one scale per channel instead (amax over the sequence), as in
+    KIVI. Qwen2.5 keys have a few very large channels; a per-token scale is set by them and
+    FP8's ~3% relative step on those channels shifts attention scores a lot.
+    """
     if scheme == "none":
         return x
     xf = x.float()
-    if scheme == "int8":
-        scale = xf.abs().amax(dim=-1, keepdim=True).clamp(min=1e-8) / 127.0  # per token, per head
+    base, _, mode = scheme.partition("_")
+    dim = -2 if (mode == "kc" and kind == "k") else -1
+    if base == "int8":
+        scale = xf.abs().amax(dim=dim, keepdim=True).clamp(min=1e-8) / 127.0
         q = torch.clamp(torch.round(xf / scale), -127, 127).to(torch.int8)
         return (q.float() * scale).to(x.dtype)
-    if scheme == "fp8":
-        scale = xf.abs().amax(dim=-1, keepdim=True).clamp(min=1e-8) / 448.0   # e4m3 max
+    if base == "fp8":
+        scale = xf.abs().amax(dim=dim, keepdim=True).clamp(min=1e-8) / 448.0   # e4m3 max
         q = (xf / scale).to(torch.float8_e4m3fn)
         return (q.float() * scale).to(x.dtype)
     raise ValueError(scheme)
@@ -120,7 +128,7 @@ def run_one(model, tok, history, message, scheme, max_new, device):
     cache = copy.deepcopy(cache)
     err = 0.0
     for i, kind, t in list(cache_tensors(cache)):       # compress while idle
-        qt = quant_dequant(t, scheme)
+        qt = quant_dequant(t, scheme, kind)
         err = max(err, float((qt.float() - t.float()).abs().max()))
         set_tensor(cache, i, kind, qt)
 
@@ -142,7 +150,7 @@ def main():
     ap.add_argument("--model", default="Qwen/Qwen2.5-0.5B-Instruct")
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--dtype", default="float32", choices=["float32", "float16", "bfloat16"])
-    ap.add_argument("--schemes", default="int8,fp8")
+    ap.add_argument("--schemes", default="int8,fp8,int8_kc,fp8_kc")
     ap.add_argument("--max-new", type=int, default=160)
     ap.add_argument("--out", default=os.path.join(ROOT, "results", "compression", "kv_check.json"))
     args = ap.parse_args()

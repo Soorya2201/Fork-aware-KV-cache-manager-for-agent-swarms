@@ -44,13 +44,19 @@ skip() { [[ " ${SKIP:-} " == *" $1 "* ]]; }
 setup=$(sub setup.sbatch); echo "fc_setup     $setup"
 after="--dependency=afterok:$setup"
 ids=()
+# fc_probe tries every server configuration and the plugin first (~30 min); the long jobs then
+# start with the configuration that worked. They wait for it but run even if it fails.
+if ! skip probe; then
+  probe=$(sub probe.sbatch "$after"); ids+=("$probe"); echo "fc_probe     $probe"
+  after="--dependency=afterok:$setup,afterany:$probe"
+fi
 skip prefill  || { prefill=$(sub prefill_curve.sbatch "$after"); ids+=("$prefill"); echo "fc_prefill   $prefill"; }
 skip replay   || { replay=$(sub replay.sbatch "$after");         ids+=("$replay");  echo "fc_replay    $replay"; }
 skip kernel   || { k=$(sub kernel.sbatch "$after");              ids+=("$k");       echo "fc_kernel    $k"; }
 skip compress || { c=$(sub compression.sbatch "$after");         ids+=("$c");       echo "fc_compress  $c"; }
 skip trace7b  || { t=$(sub trace_7b.sbatch "$after");            ids+=("$t");       echo "fc_trace7b   $t"; }
 if ! skip policies; then
-  dep="afterok:$setup"; [ -n "${prefill:-}" ] && dep="afterok:$setup,afterany:$prefill"   # needs setup; runs even if prefill fails
+  dep=${after#--dependency=}; [ -n "${prefill:-}" ] && dep="$dep,afterany:$prefill"   # needs setup; runs even if prefill fails
   p=$(sub replay_policies.sbatch "--dependency=$dep"); ids+=("$p"); echo "fc_policies  $p"
 fi
 all=$(IFS=:; echo "${ids[*]:-$setup}")

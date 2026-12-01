@@ -178,6 +178,8 @@ def shared_prefix_attention(q, k_pre, v_pre, k_suf, v_suf, suf_len, chunk: int =
     lp = lp.view(G, Hk, F, R).permute(0, 2, 1, 3).reshape(G, F, Hq)
     # Suffix per fork (masked), then merge.
     Smax = k_suf.shape[2]
+    if Smax == 0:                       # no fork has a private suffix: prefix result is final
+        return op
     ks = k_suf.float().repeat_interleave(R, dim=3)              # [G, F, S, Hq, D]
     vs = v_suf.float().repeat_interleave(R, dim=3)
     sc = torch.einsum("gfhd,gfshd->gfhs", q.float(), ks) / math.sqrt(D)

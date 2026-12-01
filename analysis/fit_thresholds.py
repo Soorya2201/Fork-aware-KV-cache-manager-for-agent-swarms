@@ -41,6 +41,8 @@ def main():
     ap.add_argument("--buckets", type=int, default=6)
     ap.add_argument("--time-scale", type=float, default=1.0, help="divide trace gaps by this")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--budget", action="store_true",
+                    help="budget mode (paper/model.md 5.4, fixed pool): pin for 1.2 x the largest gap seen")
     args = ap.parse_args()
     cur = json.load(open(args.curve))
     recs = [orjson.loads(l) for l in open(args.trace, "rb") if l.strip()]
@@ -53,7 +55,7 @@ def main():
         sel = (L >= lo) & (L <= hi)
         Lm = float(np.median(L[sel]))
         rent, buy = Lm / args.pool_tokens, cur["b"] * Lm + cur["c"] * Lm * Lm
-        theta, _ = best_threshold(T[sel], rent, buy)
+        theta = 1.2 * float(T[sel].max()) if args.budget else best_threshold(T[sel], rent, buy)[0]
         table.append([float(hi), theta])
         print(f"L in [{lo:6.0f}, {hi:6.0f}]  n={sel.sum():4d}  tau={buy / rent:7.2f}s  "
               f"gap P50={np.median(T[sel]):6.2f}s  theta*={theta:6.2f}s")
