@@ -88,13 +88,31 @@ def quant_dequant(x: torch.Tensor, scheme: str, kind: str = "v") -> torch.Tensor
 
     int8 / fp8: one scale per token and head (amax over head_dim).
     int8_kc / fp8_kc: keys get one scale per channel instead (amax over the sequence), as in
-    KIVI. Qwen2.5 keys have a few very large channels; a per-token scale is set by them and
-    FP8's ~3% relative step on those channels shifts attention scores a lot.
+    KIVI. That helps INT8's uniform grid; it cannot help FP8, whose error is relative to each
+    value whatever the scale (run 20261211: fp8_kc 9 flips).
+    fp8_kz: keys minus their per-channel mean over the sequence (kept in bf16, one vector per
+    head), residual in FP8 per token. Qwen2.5's k_proj bias puts a large constant offset on a
+    few channels; FP8's relative error on that offset is what moves the attention scores.
+    fp8_ko: the 8 key channels per head with the largest mean |k| stay in bf16, the rest FP8.
+    Values use plain per-token FP8 in both.
     """
     if scheme == "none":
         return x
     xf = x.float()
     base, _, mode = scheme.partition("_")
+    if base == "fp8" and mode in ("kz", "ko"):
+        if kind != "k":
+            return quant_dequant(x, "fp8", kind)
+        if mode == "kz":
+            mu = xf.mean(dim=-2, keepdim=True).to(x.dtype).float()      # stored in bf16
+            return (quant_dequant((xf - mu).to(x.dtype), "fp8", kind).float() + mu).to(x.dtype)
+        n_keep = min(8, xf.shape[-1])
+        idx = xf.abs().mean(dim=-2).topk(n_keep, dim=-1).indices            # [b, h, n_keep]
+        keep = torch.zeros(xf.shape[:2] + xf.shape[-1:], dtype=torch.bool, device=x.device)
+        keep.scatter_(-1, idx, True)
+        keep = keep[:, :, None, :]                                           # broadcast over seq
+        rest = quant_dequant(torch.where(keep, torch.zeros_like(x), x), "fp8", kind)
+        return torch.where(keep, x, rest)
     dim = -2 if (mode == "kc" and kind == "k") else -1
     if base == "int8":
         scale = xf.abs().amax(dim=dim, keepdim=True).clamp(min=1e-8) / 127.0
@@ -150,7 +168,7 @@ def main():
     ap.add_argument("--model", default="Qwen/Qwen2.5-0.5B-Instruct")
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--dtype", default="float32", choices=["float32", "float16", "bfloat16"])
-    ap.add_argument("--schemes", default="int8,fp8,int8_kc,fp8_kc")
+    ap.add_argument("--schemes", default="int8,fp8,int8_kc,fp8_kc,fp8_kz,fp8_ko")
     ap.add_argument("--max-new", type=int, default=160)
     ap.add_argument("--out", default=os.path.join(ROOT, "results", "compression", "kv_check.json"))
     args = ap.parse_args()

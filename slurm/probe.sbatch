@@ -11,8 +11,12 @@ set -uo pipefail
 source slurm/lib.sh
 OUT="results/probe_${SLURM_JOB_ID}.txt"
 SERVER_START_TIMEOUT=900
-{ echo "probe $(date)  gpu: $(nvidia-smi --query-gpu=name --format=csv,noheader | head -1)  nvcc: $HAVE_NVCC ${CUDA_HOME:-}"
+{ echo "probe $(date)  gpu: $(nvidia-smi --query-gpu=name --format=csv,noheader | head -1)"
+  echo "toolchain: ${TOOLCHAIN_LABEL:-NONE (see logs/toolchain_*.txt)}"
   python -c "import torch, sglang; print('torch', torch.__version__, 'sglang', sglang.__version__)"; } | tee "$OUT"
+if [ "$HAVE_NVCC" = 0 ]; then
+  echo "NO server configuration works: no CUDA toolchain for SGLang's JIT kernels" | tee -a "$OUT"; exit 0
+fi
 
 ask() {   # one ~2k-token prompt; prints seconds or FAIL
   python - "$PORT" <<'PY'

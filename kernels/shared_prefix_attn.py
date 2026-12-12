@@ -163,11 +163,21 @@ def shared_prefix_attention(q, k_pre, v_pre, k_suf, v_suf, suf_len, chunk: int =
     L = torch.empty_like(M)
     O = torch.empty(G, Hk, n_chunks, FR, D, device=q.device, dtype=torch.float32)
     q_, k_, v_ = q.contiguous(), k_pre.contiguous(), v_pre.contiguous()
-    _prefix_kernel[(G, Hk, n_chunks)](
-        q_, k_, v_, M, L, O, P, FR, D, R, Hk, chunk,
-        q_.stride(0), q_.stride(1), q_.stride(2), k_.stride(0), k_.stride(1), k_.stride(2),
-        M.stride(0), M.stride(1), M.stride(2), 1.0 / math.sqrt(D),
-        BLOCK_Q=BLOCK_Q, BLOCK_N=block_n)
+    # Shared memory grows with BLOCK_Q * D and the pipeline depth: an A100 has 164 KB per SM,
+    # an A40 / L40S ~99 KB. Fall back to smaller tiles instead of failing on smaller GPUs.
+    tries = [(block_n, None), (block_n, 2), (max(16, block_n // 2), 2), (16, 1)]
+    for i, (bn, stages) in enumerate(tries):
+        extra = {} if stages is None else {"num_stages": stages}
+        try:
+            _prefix_kernel[(G, Hk, n_chunks)](
+                q_, k_, v_, M, L, O, P, FR, D, R, Hk, chunk,
+                q_.stride(0), q_.stride(1), q_.stride(2), k_.stride(0), k_.stride(1), k_.stride(2),
+                M.stride(0), M.stride(1), M.stride(2), 1.0 / math.sqrt(D),
+                BLOCK_Q=BLOCK_Q, BLOCK_N=bn, **extra)
+            break
+        except Exception as e:          # triton.runtime.errors.OutOfResources
+            if "out of resource" not in str(e).lower() or i == len(tries) - 1:
+                raise
     # Merge prefix chunks.
     m = M.max(dim=2).values
     w = L * torch.exp(M - m[:, :, None])

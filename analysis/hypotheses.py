@@ -149,6 +149,13 @@ def main():
             None if "fp8_kc" not in sm else g("fp8_kc", "answer_flips") <= 1,
             f"flips {g('fp8_kc', 'answer_flips')}, agreement {g('fp8_kc', 'mean_token_agreement'):.3f}" if "fp8_kc" in sm else "")
 
+    fz = [k for k in ("fp8_kz", "fp8_ko") if k in sm]
+    verdict("H8d", "FP8 keys work once the large per-channel offset is handled (mean-centred keys "
+            "fp8_kz, or the 8 largest channels kept in bf16 fp8_ko): best of the two has <= 1 answer flip "
+            "(added after run 20261211 showed per-channel scales cannot help FP8)",
+            None if not fz else min(g(k, "answer_flips") for k in fz) <= 1,
+            "; ".join(f"{k}: flips {g(k, 'answer_flips')}, agreement {g(k, 'mean_token_agreement'):.3f}" for k in fz))
+
     # ---------- shared-prefix kernel ----------
     ker = load(newest(f"{R}/kernel_*.json"))
     if ker:

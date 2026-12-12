@@ -16,37 +16,17 @@ if [ "${CC%%.*}" -lt 8 ]; then
   exit 2
 fi
 
-# ---- CUDA toolkit (nvcc) for FlashInfer's JIT kernels -------------------------------------
-# 1. already on PATH   2. a CARC module (CUDA_MODULE in carc.env, else the newest cuda/12.x)
-# 3. the pip toolkit setup_env.sh puts in the venv.  None found: the server falls back to the
-#    Triton attention backend, which needs no nvcc (see SERVER_FLAG_SETS).
-find_cuda() {
-  command -v nvcc >/dev/null && return 0
-  if ! type module >/dev/null 2>&1; then
-    for f in /etc/profile.d/lmod.sh /usr/share/lmod/lmod/init/bash; do [ -f "$f" ] && source "$f" && break; done
-  fi
-  if type module >/dev/null 2>&1; then
-    local mods m
-    mods="${CUDA_MODULE:-} $(module -t avail cuda 2>&1 | grep -E '^cuda/12' | sort -rV | tr '\n' ' ') $(module -t avail cuda 2>&1 | grep -E '^cuda/' | sort -rV | tr '\n' ' ')"
-    for m in $mods; do
-      module load "$m" >/dev/null 2>&1 && command -v nvcc >/dev/null && { echo "cuda: module $m"; return 0; }
-    done
-  fi
-  local pip_nvcc
-  pip_nvcc=$(python -c "import nvidia.cuda_nvcc as m, os; print(os.path.dirname(m.__file__) if m.__file__ else list(m.__path__)[0])" 2>/dev/null || true)
-  if [ -n "$pip_nvcc" ] && [ -x "$pip_nvcc/bin/nvcc" ]; then
-    export PATH=$pip_nvcc/bin:$PATH CUDA_HOME=$pip_nvcc
-    echo "cuda: pip toolkit $pip_nvcc"; return 0
-  fi
-  return 1
-}
-if find_cuda; then
-  export CUDA_HOME=${CUDA_HOME:-$(dirname "$(dirname "$(command -v nvcc)")")}
-  export CUDA_PATH=$CUDA_HOME
-  echo "nvcc $(nvcc --version | grep -o 'release [0-9.]*')  CUDA_HOME=$CUDA_HOME"
+# ---- CUDA toolchain for SGLang's JIT kernels -----------------------------------------------
+# SGLang 0.5.10 compiles rope / KV-store / scheduler kernels with nvcc + a C++20 g++ on first
+# use, whatever the attention backend. slurm/toolchain.sh (run by fc_setup) finds a working
+# pair and writes .venv/toolchain.env; if a job runs before that, it searches quickly here.
+[ -f .venv/toolchain.env ] || bash slurm/toolchain.sh || true
+if [ -f .venv/toolchain.env ]; then
+  source .venv/toolchain.env
+  echo "toolchain: $TOOLCHAIN_LABEL"
   HAVE_NVCC=1
 else
-  echo "no nvcc found: servers will use the Triton attention backend"
+  echo "NO CUDA toolchain (see logs/toolchain_*.txt): SGLang servers cannot start in this job"
   HAVE_NVCC=0
 fi
 
@@ -79,6 +59,7 @@ _try_server() {   # _try_server <log> <flagset> [extra flags...] ; 0 = up
 
 start_server() {   # start_server <log> [extra sglang flags...]
   local log=$1; shift
+  if [ "$HAVE_NVCC" = 0 ]; then echo "server not started: no CUDA toolchain" >&2; return 1; fi
   local order=() first="" i
   if [ -f logs/server_flags_ok.txt ]; then      # what worked before goes first
     local known; known=$(cat logs/server_flags_ok.txt)
@@ -87,7 +68,6 @@ start_server() {   # start_server <log> [extra sglang flags...]
   [ -n "$first" ] && order+=("$first")
   for i in "${!SERVER_FLAG_SETS[@]}"; do
     [ "$i" = "$first" ] && continue
-    [ "$HAVE_NVCC" = 0 ] && [ "$i" = 0 ] && continue    # FlashInfer can't JIT without nvcc
     order+=("$i")
   done
   for i in "${order[@]}"; do

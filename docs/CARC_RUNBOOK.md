@@ -78,31 +78,47 @@ are fixed in the script before the data exists. Simulator predictions for the re
 | H5 | ski rental (tau 3.7 s << 56 s gaps) acts like LRU | cached fraction within 2 points |
 | H6 | distaware pinning beats LRU under pressure | >= 5 points more cached (sim: 20% vs 9%); H6b: lower TTFT |
 | H7 | prefill cost is superlinear on the A100 | L^2 term >= 10% of R(32K) |
-| H8 | INT8 idle KV is lossless | 0 flips, agreement >= 0.9; H8b FP8 per-token breaks (>= 3 flips); H8c per-channel keys fix it (<= 1 flip) |
+| H8 | INT8 idle KV is lossless | 0 flips, agreement >= 0.9; H8b FP8 per-token breaks (>= 3 flips); H8c per-channel key scales fix it (<= 1 flip); H8d mean-centred or outlier-in-bf16 keys fix it (<= 1 flip) |
 | H9 | reading a shared prefix once beats per-fork attention | faster at >= 8 forks; H9b within 1.5x of FlashInfer cascade |
 | H10 | the next prompt forks off the old context | mean reused fraction 20-80% on the new 7B sessions |
 
 Check a pulled run locally: `python analysis/hypotheses.py --results private/carc_runs/<time>/results --private private`
 
+## CUDA toolchain (slurm/toolchain.sh)
+
+SGLang 0.5.10 compiles its rope, KV-store and scheduler kernels with `nvcc` and a C++20
+`g++` the first time they run, whatever attention backend is chosen. Compute nodes have no
+`nvcc` on PATH, Rocky 8's `g++` is 8.5, and the pip `nvidia-cuda-nvcc-cu12` wheel only has
+`ptxas`. `fc_setup` therefore runs `slurm/toolchain.sh --install`, which tests (nvcc, g++)
+pairs by building and running SGLang's own `clamp_position` kernel on the GPU:
+
+1. `nvcc` already on PATH, or CUDA 12 toolkits on disk (spack trees, `/usr/local/cuda*`),
+   with any g++ >= 10 on disk (`gcc-toolset`, spack gcc)
+2. CARC Lmod modules: each `gcc/1x` then the `cuda/12.x` modules it exposes
+   (force one with `CUDA_GCC_MODULE` / `CUDA_MODULE` in `carc.env`)
+3. conda-forge CUDA 12.8 + gcc 13 installed with micromamba into `$PROJ/.cuda`
+
+The first pair that works goes to `.venv/toolchain.env`, which every job sources; the search
+log is `logs/toolchain_<job>.txt`. Delete `.venv/toolchain.env` to search again.
+
 ## Server fallbacks (slurm/lib.sh)
 
-FlashInfer compiles kernels on first use and needs `nvcc`, which compute nodes do not have
-on PATH. `lib.sh` looks for it in this order: already on PATH, a CARC `cuda/12.x` module
-(set `CUDA_MODULE` in `carc.env` to force one), the pip CUDA toolkit `setup_env.sh` installs
-into the venv. Then every server start tries these flag sets until one comes up:
+Every server start then tries these flag sets until one comes up:
 
-1. default (FlashInfer; skipped when no nvcc)
+1. default (FlashInfer)
 2. `--attention-backend triton --sampling-backend pytorch`
 3. the same with CUDA graphs off
 4. `--attention-backend torch_native`, CUDA graphs off
 
 The working set is saved in `logs/server_flags_ok.txt` and tried first by later jobs; each
-result file records the flags it ran with.
+result file records the flags it ran with. With no toolchain, servers are not started at all.
 
 ## If something fails
 
 - `logs/fc_<job>_<id>.out` has the error; `logs/sglang_*` has the server log.
 - "compute capability 7.0": you got a V100. Set `GPU=a100` (or a40 / l40s) in `slurm/carc.env`.
+- "Could not find CUDA installation" / "NO CUDA toolchain": see `logs/toolchain_*.txt`.
+- Triton "out of resource: shared memory": the kernel retries with smaller tiles; A40/L40S have ~99 KB per SM vs 164 KB on A100.
 - Server OOM: lower `--context-length` in `prefill_curve.sbatch`, or use a larger GPU.
 - fc_policies "SKIPPED skirental/distaware": the installed SGLang has no pluggable radix eviction;
   see `sglang_ext/README.md`. The LRU run still gives the baseline.
