@@ -6,6 +6,10 @@ source .venv/bin/activate
 mkdir -p logs results
 nvidia-smi --query-gpu=name,memory.total,compute_cap --format=csv | tee "logs/gpu_${SLURM_JOB_ID:-local}.csv"
 CC=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader | head -1)
+# name results after the GPU this job actually got (run_all lets Slurm pick any supported type)
+GPU=$(nvidia-smi --query-gpu=name --format=csv,noheader | head -1 | tr 'A-Z' 'a-z' | grep -oE 'a100|a40|l40s|h100|v100|p100' | head -1 || true)
+GPU=${GPU:-gpu}
+echo "GPU for this job: $GPU"
 # Current torch / SGLang wheels have no kernels for V100 (compute 7.0): stop with a clear message.
 if [ "${CC%%.*}" -lt 8 ]; then
   echo "This GPU has compute capability $CC. SGLang needs 8.0+ (A100, A40, L40S). Set GPU in slurm/carc.env."

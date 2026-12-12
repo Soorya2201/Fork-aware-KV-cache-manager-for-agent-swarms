@@ -35,20 +35,24 @@ grep -q "CHANGE_ME" "$ENV" && { echo "Set ACCOUNT in $ENV first (see 'myaccount'
 git -C "$PRIVATE" pull -q || echo "warning: could not pull the data repo"
 [ -d "$ZAGE_DIR" ] || echo "warning: ZAGE_DIR=$ZAGE_DIR not found; fc_trace7b will fail"
 
+# GPU: by default any GPU SGLang supports, whichever frees up first (the A100 queue alone can
+# take days). GPU_CHOICES="a100" pins one type. Each job records the GPU it actually got.
+GPU_CHOICES=${GPU_CHOICES:-a100|a40|l40s}
 sub() {  # sub <script> [sbatch args...]  -> prints job id
   local s=$1; shift
-  sbatch --parsable --kill-on-invalid-dep=yes --account="$ACCOUNT" --partition="$PARTITION" --gres="gpu:$GPU:1" "$@" "slurm/$s"
+  sbatch --parsable --account="$ACCOUNT" --partition="$PARTITION" --gres=gpu:1 \
+    --constraint="$GPU_CHOICES" "$@" "slurm/$s"
 }
 skip() { [[ " ${SKIP:-} " == *" $1 "* ]]; }
 
 setup=$(sub setup.sbatch); echo "fc_setup     $setup"
-after="--dependency=afterok:$setup"
+after="--dependency=afterany:$setup"
 ids=()
 # fc_probe tries every server configuration and the plugin first (~30 min); the long jobs then
 # start with the configuration that worked. They wait for it but run even if it fails.
 if ! skip probe; then
   probe=$(sub probe.sbatch "$after"); ids+=("$probe"); echo "fc_probe     $probe"
-  after="--dependency=afterok:$setup,afterany:$probe"
+  after="--dependency=afterany:$setup:$probe"
 fi
 skip prefill  || { prefill=$(sub prefill_curve.sbatch "$after"); ids+=("$prefill"); echo "fc_prefill   $prefill"; }
 skip replay   || { replay=$(sub replay.sbatch "$after");         ids+=("$replay");  echo "fc_replay    $replay"; }
