@@ -8,6 +8,9 @@ cd "$PROJ"
 STAMP=$(date +%Y%m%d_%H%M)
 DEST="$PRIVATE/carc_runs/$STAMP"
 mkdir -p "$DEST/logs"
+# verdict table for every hypothesis (analysis/hypotheses.py), saved as results/hypotheses.md
+"$PROJ/.venv/bin/python" analysis/hypotheses.py --results results --private "$PRIVATE" \
+  > "logs/hypotheses_$STAMP.out" 2>&1 || echo "hypothesis check failed, see logs/hypotheses_$STAMP.out"
 rsync -a --exclude 'private/' results/ "$DEST/results/"
 cp logs/*.out logs/*.csv "$DEST/logs/" 2>/dev/null || true
 for f in logs/sglang_*.log; do      # server logs can be large: keep the start and the end

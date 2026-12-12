@@ -60,6 +60,30 @@ squeue -u $USER                           # watch; logs in logs/
 When `fc_publish` finishes, the results are in the data repo under `carc_runs/<time>/`.
 If it failed (for example no internet on the CPU node), run `bash slurm/publish.sh` on the login node.
 
+## Hypotheses checked on every run
+
+`fc_publish` runs `analysis/hypotheses.py` before pushing; the verdict table is
+`carc_runs/<time>/results/hypotheses.md` (PASS / FAIL / NO DATA, with the numbers). Pass rules
+are fixed in the script before the data exists. Simulator predictions for the replay come from
+`private/results/sim/per_call_carc_v100.jsonl` (same schedule as the replay).
+
+| id | hypothesis | pass rule |
+|---|---|---|
+| I1 | some SGLang configuration serves 7B on the CARC GPU | probe: a flag set answers a request |
+| I2 | the eviction plugin loads in a live server | probe: `[forkcache]` line for both policies |
+| H1 | agents re-send most of their context | radix on: >= 25% of prompt tokens cached (sim: 37%) |
+| H2 | memory pressure wipes out reuse under LRU | capped cached fraction <= half of uncapped (sim: 9% vs 37%) |
+| H3 | the simulator predicts real SGLang | cached tokens within 15% on every compared run |
+| H4 | reuse lowers latency | TTFT P50 radix < no radix |
+| H5 | ski rental (tau 3.7 s << 56 s gaps) acts like LRU | cached fraction within 2 points |
+| H6 | distaware pinning beats LRU under pressure | >= 5 points more cached (sim: 20% vs 9%); H6b: lower TTFT |
+| H7 | prefill cost is superlinear on the A100 | L^2 term >= 10% of R(32K) |
+| H8 | INT8 idle KV is lossless | 0 flips, agreement >= 0.9; H8b FP8 per-token breaks (>= 3 flips); H8c per-channel keys fix it (<= 1 flip) |
+| H9 | reading a shared prefix once beats per-fork attention | faster at >= 8 forks; H9b within 1.5x of FlashInfer cascade |
+| H10 | the next prompt forks off the old context | mean reused fraction 20-80% on the new 7B sessions |
+
+Check a pulled run locally: `python analysis/hypotheses.py --results private/carc_runs/<time>/results --private private`
+
 ## Server fallbacks (slurm/lib.sh)
 
 FlashInfer compiles kernels on first use and needs `nvcc`, which compute nodes do not have
