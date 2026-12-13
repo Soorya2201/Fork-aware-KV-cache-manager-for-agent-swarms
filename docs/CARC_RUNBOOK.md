@@ -82,8 +82,8 @@ are fixed in the script before the data exists. Simulator predictions for the re
 | H8 | INT8 idle KV is lossless | 0 flips, agreement >= 0.9; H8b FP8 per-token breaks (>= 3 flips); H8c per-channel key scales fix it (<= 1 flip); H8d mean-centred or outlier-in-bf16 keys fix it (<= 1 flip) |
 | H9 | reading a shared prefix once beats per-fork attention | faster at >= 8 forks; H9b within 1.5x of FlashInfer cascade |
 | H10 | the next prompt forks off the old context | mean reused fraction 20-80% on the new 7B sessions |
-| H11 | fork-aware distaware beats the best SOTA baseline (SGLang LRU/LFU/SLRU, Continuum-style TTL) | >= 5 points more cached than the best baseline (sim: 31.5% vs 8.6%); H11b lower TTFT P50 than all; H11c lower TTFT P90 than all |
-| H12 | the fork point is what wins | fadistaware >= distaware + 3 points (sim: 31.5% vs 20.9%) |
+| H11 | fork-aware distaware beats the best SOTA baseline (SGLang LRU/LFU/SLRU, Continuum-style TTL) | >= 5 points more cached than the best baseline (sim, replayed schedule: 30.4% vs 9.2%); H11b lower TTFT P50 than all; H11c lower TTFT P90 than all |
+| H12 | the fork point is what wins | fadistaware >= distaware + 3 points (sim: 30.4% vs 20.2%) |
 
 Check a pulled run locally: `python analysis/hypotheses.py --results private/carc_runs/<time>/results --private private`
 

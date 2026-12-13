@@ -44,6 +44,16 @@ def verdict(hid, text, ok, evidence):
     rows.append((hid, text, "NO DATA" if ok is None else ("PASS" if ok else "FAIL"), evidence))
 
 
+def gpu_of(path):
+    """GPU name of the job that wrote a result file (logs/gpu_<job>.csv next to results/)."""
+    m = re.search(r"_(\d+)\.json$", path or "")
+    f = m and os.path.join(os.path.dirname(os.path.abspath(path)), "..", "logs", f"gpu_{m.group(1)}.csv")
+    if not f or not os.path.exists(f):
+        return None
+    lines = [l for l in open(f).read().splitlines() if l.strip()]
+    return lines[-1].split(",")[0].strip() if len(lines) > 1 else None
+
+
 def summ(d, key):
     return None if d is None else d["summary"].get(key)
 
@@ -71,8 +81,10 @@ def main():
     # ---------- replay on real SGLang ----------
     rep = {lab: load(newest(f"{R}/replay_{lab}_*.json", job_id=True)) for lab in ("noradix", "radix", "radix_cap")}
     SOTA = ("lru", "lfu", "slru", "continuum", "ttl")          # SGLang built-ins + Continuum-style TTL
-    pol = {lab: load(newest(f"{R}/policy_{lab}_*.json", job_id=True))
-           for lab in SOTA + ("skirental", "distaware", "fadistaware")}
+    pol_f = {lab: newest(f"{R}/policy_{lab}_*.json", job_id=True)
+             for lab in SOTA + ("skirental", "distaware", "fadistaware")}
+    pol = {lab: load(f) for lab, f in pol_f.items()}
+    pol_gpu = {lab: gpu_of(f) for lab, f in pol_f.items() if f}
     cf = lambda d: summ(d, "cached_token_frac")
     t50 = lambda d: summ(d, "ttft_p50_s")
 
@@ -137,22 +149,26 @@ def main():
     fa = cf(pol["fadistaware"])
     best_k = max(base, key=base.get) if base else None
     verdict("H11", "Fork-aware distaware beats the best state-of-the-art baseline (SGLang LRU/LFU/SLRU, "
-            "Continuum-style TTL) by >= 5 points of cached tokens (sim: 31.5% vs 8.6%)",
+            "Continuum-style TTL) by >= 5 points of cached tokens (sim, replayed schedule: 30.4% vs 9.2%)",
             None if fa is None or not base else fa >= base[best_k] + 0.05,
             (f"fadistaware {fa:.3f} vs best baseline {best_k} {base[best_k]:.3f}; all: "
              + ", ".join(f"{k} {v:.3f}" for k, v in base.items())) if fa is not None and base else "")
-    bt = {k: t50(pol[k]) for k in SOTA if t50(pol[k]) is not None}
-    tf = t50(pol["fadistaware"])
+    # latency only compares on one GPU type (run_all.sh pins COMPARE_GPU); otherwise NO DATA
+    gpus = {pol_gpu.get(k) for k in SOTA + ("fadistaware",) if pol[k] is not None}
+    same_gpu = len(gpus - {None}) <= 1
+    gnote = "" if same_gpu else f" [not compared: runs on different GPUs {sorted(g for g in gpus if g)}]"
+    bt = {k: t50(pol[k]) for k in SOTA if t50(pol[k]) is not None} if same_gpu else {}
+    tf = t50(pol["fadistaware"]) if same_gpu else None
     verdict("H11b", "... and has lower median TTFT than every baseline",
             None if tf is None or not bt else tf < min(bt.values()),
-            (f"fadistaware {tf:.3f}s vs " + ", ".join(f"{k} {v:.3f}s" for k, v in bt.items())) if tf is not None and bt else "")
+            (f"fadistaware {tf:.3f}s vs " + ", ".join(f"{k} {v:.3f}s" for k, v in bt.items())) if tf is not None and bt else gnote)
     p90 = lambda d: summ(d, "ttft_p90_s")
-    b9 = {k: p90(pol[k]) for k in SOTA if p90(pol[k]) is not None}
-    f9 = p90(pol["fadistaware"])
+    b9 = {k: p90(pol[k]) for k in SOTA if p90(pol[k]) is not None} if same_gpu else {}
+    f9 = p90(pol["fadistaware"]) if same_gpu else None
     verdict("H11c", "... and lower P90 TTFT than every baseline (tail latency)",
             None if f9 is None or not b9 else f9 < min(b9.values()),
-            (f"fadistaware {f9:.3f}s vs " + ", ".join(f"{k} {v:.3f}s" for k, v in b9.items())) if f9 is not None and b9 else "")
-    verdict("H12", "Knowing the fork point is what wins: fadistaware >= distaware + 3 points (sim: 31.5% vs 20.9%)",
+            (f"fadistaware {f9:.3f}s vs " + ", ".join(f"{k} {v:.3f}s" for k, v in b9.items())) if f9 is not None and b9 else gnote)
+    verdict("H12", "Knowing the fork point is what wins: fadistaware >= distaware + 3 points (sim: 30.4% vs 20.2%)",
             None if None in (fa, d) else fa >= d + 0.03, f"distaware {d:.3f}, fadistaware {fa:.3f}" if None not in (fa, d) else "")
 
     # ---------- prefill cost ----------

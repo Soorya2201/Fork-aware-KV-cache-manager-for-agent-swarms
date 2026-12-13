@@ -38,10 +38,15 @@ git -C "$PRIVATE" pull -q || echo "warning: could not pull the data repo"
 # GPU: by default any GPU SGLang supports, whichever frees up first (the A100 queue alone can
 # take days). GPU_CHOICES="a100" pins one type. Each job records the GPU it actually got.
 GPU_CHOICES=${GPU_CHOICES:-a100|a40|l40s}
+# Jobs whose latencies are compared with each other (replay, policies, sota) must run on the
+# SAME GPU type, or TTFT differences would be GPU differences. A40: shortest queue on CARC.
+COMPARE_GPU=${COMPARE_GPU:-a40}
 sub() {  # sub <script> [sbatch args...]  -> prints job id
   local s=$1; shift
+  local c=$GPU_CHOICES
+  case $s in replay.sbatch|replay_policies.sbatch) c=$COMPARE_GPU ;; esac
   sbatch --parsable --account="$ACCOUNT" --partition="$PARTITION" --gres=gpu:1 \
-    --constraint="$GPU_CHOICES" "$@" "slurm/$s"
+    --constraint="$c" "$@" "slurm/$s"
 }
 skip() { [[ " ${SKIP:-} " == *" $1 "* ]]; }
 
