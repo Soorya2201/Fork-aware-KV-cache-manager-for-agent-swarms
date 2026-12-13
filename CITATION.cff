@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this code or its results, please cite the technical report."
+title: "Fork-aware KV-cache management for multi-agent LLM serving"
+authors:
+  - family-names: "Narayanan V"
+    given-names: "Soorya"
+    affiliation: "University of Southern California"
+repository-code: "https://github.com/Soorya2201/Fork-aware-KV-cache-manager-for-agent-swarms"
+license: MIT
+date-released: 2026-12-13
+preferred-citation:
+  type: report
+  title: "Keep, Compress, or Evict: Fork-Aware KV-Cache Management for Multi-Agent LLM Serving"
+  authors:
+    - family-names: "Narayanan V"
+      given-names: "Soorya"
+  institution:
+    name: "University of Southern California"
+  year: 2026
+  url: "https://github.com/Soorya2201/Fork-aware-KV-cache-manager-for-agent-swarms"

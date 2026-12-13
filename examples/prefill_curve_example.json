@@ -1,0 +1,1 @@
+{"a": 0.0, "b": 0.000185, "c": 0.0, "source": {"note": "example: linear prefill at about 5,400 tokens/s (Qwen2.5-7B on a V100, as in the report). Measure your own with bench/prefill_curve.py."}}
