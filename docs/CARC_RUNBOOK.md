@@ -17,7 +17,8 @@ fc_setup ── fc_probe ──┬── fc_prefill ──┐
 | fc_probe | tries every SGLang configuration (below), the eviction plugin and a 1-session replay; table in `results/probe_<job>.txt` | ~30 min |
 | fc_prefill | prefill curve R(L), 512–32K tokens: `results/prefill/<gpu>_qwen7b_curve.json` | ~20 min |
 | fc_replay | V100 trace replayed on SGLang: radix off, radix on, radix on with a capped pool | ~3 h |
-| fc_policies | LRU vs skirental vs distaware inside SGLang, capped pool | ~3 h |
+| fc_policies | ours inside SGLang, capped pool: LRU, skirental, distaware, fadistaware (fork-aware) | ~4-6 h |
+| fc_sota | state-of-the-art baselines, same pool, in parallel: SGLang LFU, SLRU, Continuum-style TTL with and without its cost gate | ~4-6 h |
 | fc_kernel | Triton shared-prefix kernel vs FlashInfer cascade | ~15 min |
 | fc_compress | INT8/FP8 idle-KV check on 7B | ~30 min |
 | fc_trace7b | 20 more 7B sessions of the agent app (for tighter CIs) | ~2 h |
@@ -81,6 +82,8 @@ are fixed in the script before the data exists. Simulator predictions for the re
 | H8 | INT8 idle KV is lossless | 0 flips, agreement >= 0.9; H8b FP8 per-token breaks (>= 3 flips); H8c per-channel key scales fix it (<= 1 flip); H8d mean-centred or outlier-in-bf16 keys fix it (<= 1 flip) |
 | H9 | reading a shared prefix once beats per-fork attention | faster at >= 8 forks; H9b within 1.5x of FlashInfer cascade |
 | H10 | the next prompt forks off the old context | mean reused fraction 20-80% on the new 7B sessions |
+| H11 | fork-aware distaware beats the best SOTA baseline (SGLang LRU/LFU/SLRU, Continuum-style TTL) | >= 5 points more cached than the best baseline (sim: 31.5% vs 8.6%); H11b lower TTFT P50 than all; H11c lower TTFT P90 than all |
+| H12 | the fork point is what wins | fadistaware >= distaware + 3 points (sim: 31.5% vs 20.9%) |
 
 Check a pulled run locally: `python analysis/hypotheses.py --results private/carc_runs/<time>/results --private private`
 

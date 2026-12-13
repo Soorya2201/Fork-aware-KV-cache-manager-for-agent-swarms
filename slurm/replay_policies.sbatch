@@ -2,10 +2,13 @@
 #SBATCH --job-name=fc_policies
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=64G
-#SBATCH --time=08:00:00
+#SBATCH --time=14:00:00
 #SBATCH --output=logs/%x_%j.out
-# Phase 4.1: stock LRU vs the skirental / distaware eviction strategies inside SGLang,
-# with the KV pool capped at PRESSURE_TOKENS so eviction decisions matter.
+# Phase 4.1: eviction policies inside SGLang, KV pool capped at PRESSURE_TOKENS so eviction
+# decisions matter. RUNS picks the policies (run_all.sh submits two of these in parallel):
+#   ours:      lru skirental distaware fadistaware      (fc_policies)
+#   baselines: lfu slru continuum ttl                    (fc_sota: SGLang's built-in policies and
+#              a Continuum-style TTL, Li et al. 2025, with and without its cost gate)
 # Uses the newest prefill curve from prefill_curve.sbatch (falls back to the V100-log curve).
 set -euo pipefail
 source slurm/lib.sh
@@ -20,7 +23,8 @@ python analysis/fit_thresholds.py --trace "$TRACE" --curve "$CURVE" --pool-token
   --out "results/thresholds_cost_${SLURM_JOB_ID}.json"
 # fixed (capped) pool = budget mode, paper/model.md 5.4: pin for 1.2 x the largest gap seen
 python analysis/fit_thresholds.py --trace "$TRACE" --curve "$CURVE" --pool-tokens "$POOL_TOKENS" --budget \
-  --out "results/thresholds_${SLURM_JOB_ID}.json"
+  --out "results/thresholds_${SLURM_JOB_ID}.json" --keep-out "results/keep_${SLURM_JOB_ID}.json" \
+  --ttl-out "results/ttl_${SLURM_JOB_ID}.json"
 SKI_CFG=$(python -c "import json;c=json.load(open('$CURVE'));print(json.dumps({'b':c['b'],'c':c['c'],'pool_tokens':int('$POOL_TOKENS')}))")
 export PYTHONPATH=$PROJ/sglang_ext:${PYTHONPATH:-}
 
@@ -37,6 +41,16 @@ run() {   # run <label> <plugin config json> [server flags]
   stop_server
 }
 # plugin config goes in FORKCACHE_EVICTION_CONFIG (SGLang has no config flag); see sglang_ext/
-run lru '{}'
-run skirental "$SKI_CFG" --radix-eviction-policy skirental
-run distaware "{\"thresholds\": $(cat "results/thresholds_${SLURM_JOB_ID}.json")}" --radix-eviction-policy distaware
+TH=$(cat "results/thresholds_${SLURM_JOB_ID}.json"); KEEP=$(cat "results/keep_${SLURM_JOB_ID}.json")
+TTL_CFG=$(cat "results/ttl_${SLURM_JOB_ID}.json")
+for r in ${RUNS:-lru skirental distaware fadistaware}; do
+  case $r in
+    lru)         run lru '{}' ;;
+    lfu|slru)    run "$r" '{}' --radix-eviction-policy "$r" ;;      # SGLang built-ins
+    skirental)   run skirental "$SKI_CFG" --radix-eviction-policy skirental ;;
+    distaware)   run distaware "{\"thresholds\": $TH}" --radix-eviction-policy distaware ;;
+    fadistaware) run fadistaware "{\"thresholds\": $TH, \"keep\": $KEEP}" --radix-eviction-policy fadistaware ;;
+    continuum|ttl) run "$r" "$TTL_CFG" --radix-eviction-policy "$r" ;;
+    *) echo "unknown policy $r" ;;
+  esac
+done

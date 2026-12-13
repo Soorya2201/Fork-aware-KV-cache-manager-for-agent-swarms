@@ -46,11 +46,11 @@ if REAL:
     from sglang.srt.mem_cache.cache_init_params import CacheInitParams
     from sglang.srt.mem_cache.base_prefix_cache import InsertParams, EvictParams
     fs.register(); fs.register()                                   # idempotent
-    assert {"skirental", "distaware"} <= set(sa.RADIX_EVICTION_POLICY_CHOICES)
+    assert set(fs.POLICIES) <= set(sa.RADIX_EVICTION_POLICY_CHOICES)
 
     class Alloc:
         device = torch.device("cpu")
-        freed = []
+        def __init__(self): self.freed = []
         def free(self, idx): self.freed.extend(idx.tolist())
 
     def build(policy, cfg):
@@ -73,6 +73,44 @@ if REAL:
         cache.evict(EvictParams(num_tokens=10))
         assert al.freed and min(al.freed) >= 50, (policy, al.freed[:5])  # expired B goes first
         print(f"SGLang RadixCache + {policy}: built, expired agent evicted first")
+    def two_agents(cache, idle_a, idle_b):
+        cache.insert(InsertParams(key=RadixKey(list(range(0, 50))), value=torch.arange(0, 50)))
+        cache.insert(InsertParams(key=RadixKey(list(range(1000, 1050))), value=torch.arange(50, 100)))
+        now = time.monotonic()
+        for ch in cache.root_node.children.values():
+            ch.last_access_time = now - (idle_a if ch.key.token_ids[0] == 0 else idle_b)
+
+    # Continuum baseline: TTL 200 s > break-even tau = b * pool = 10 s, so the cost gate says
+    # recompute: plain LRU, the older agent A goes first. Without the gate (ttl) both are pinned
+    # and the furthest deadline (recent agent B) goes first.
+    sky = {"b": 1e-4, "c": 0.0, "pool_tokens": 100_000}
+    for policy, first in [("continuum", "A"), ("ttl", "B")]:
+        cache, al = build(policy, {"ttl": 200.0, **sky})
+        assert isinstance(cache.eviction_strategy, fs.TTLStrategy)
+        two_agents(cache, 100.0, 5.0)
+        cache.evict(EvictParams(num_tokens=10))
+        got = "A" if max(al.freed) < 50 else "B"
+        assert got == first, (policy, got)
+        print(f"SGLang RadixCache + {policy}: agent {got} evicted first, as expected")
+
+    # Fork-aware: a finished request is split at keep x L; the dead tail goes before anything
+    # pinned, even though it was used just now; the kept prefix stays.
+    cache, al = build("fadistaware", {"thresholds": [[1e12, 30.0]], "keep": [[1e12, 0.4]]})
+    assert isinstance(cache.eviction_strategy, fs.ForkAwareDistAware)
+    cache._fc_finishing = True                      # what cache_finished_req sets around insert
+    cache.insert(InsertParams(key=RadixKey(list(range(0, 50))), value=torch.arange(0, 50)))
+    cache._fc_finishing = False
+    a = cache.root_node.children[cache.get_child_key_fn(RadixKey([0]))]
+    assert len(a.key) == 20 and len(a.children) == 1, (len(a.key), len(a.children))
+    cache.insert(InsertParams(key=RadixKey(list(range(1000, 1050))), value=torch.arange(50, 100)))
+    b = cache.root_node.children[cache.get_child_key_fn(RadixKey([1000]))]
+    b.last_access_time = time.monotonic() - 5.0     # B idle 5 s: pinned, whole context
+    cache.evict(EvictParams(num_tokens=30))
+    assert sorted(al.freed) == list(range(20, 50)), al.freed
+    assert cache.match_prefix(__import__("sglang.srt.mem_cache.base_prefix_cache", fromlist=["x"]).MatchPrefixParams(
+        key=RadixKey(list(range(0, 50))))).device_indices.numel() == 20
+    print("SGLang RadixCache + fadistaware: split at the fork point, dead tail evicted first, prefix kept")
+
     lru, _ = build("lru", {})
     assert type(lru.eviction_strategy).__name__ == "LRUStrategy"
     print("SGLang end-to-end ok")

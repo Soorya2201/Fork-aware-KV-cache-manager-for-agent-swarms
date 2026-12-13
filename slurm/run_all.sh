@@ -3,7 +3,7 @@
 # Run on a login node from the repo root:   bash slurm/run_all.sh
 #
 #   fc_setup ──┬── fc_prefill ──┐
-#              ├── fc_replay ───┼── fc_policies ──┐
+#              ├── fc_replay ───┼── fc_policies ──┐   (+ fc_sota: SGLang/Continuum baselines)
 #              ├── fc_kernel    │                 │
 #              ├── fc_compress  │                 ├── fc_publish (always runs last)
 #              └── fc_trace7b ──┴─────────────────┘
@@ -62,6 +62,9 @@ skip trace7b  || { t=$(sub trace_7b.sbatch "$after");            ids+=("$t");   
 if ! skip policies; then
   dep=${after#--dependency=}; [ -n "${prefill:-}" ] && dep="$dep,afterany:$prefill"   # needs setup; runs even if prefill fails
   p=$(sub replay_policies.sbatch "--dependency=$dep"); ids+=("$p"); echo "fc_policies  $p"
+  # SOTA baselines in parallel on another GPU (a crash in one job does not stop the other)
+  skip sota || { q=$(RUNS="lfu slru continuum ttl" sub replay_policies.sbatch "--dependency=$dep" \
+                     --job-name=fc_sota --export=ALL,RUNS="lfu slru continuum ttl"); ids+=("$q"); echo "fc_sota      $q"; }
 fi
 all=$(IFS=:; echo "${ids[*]:-$setup}")
 pub=$(sbatch --parsable --account="$ACCOUNT" --partition="$CPU_PARTITION" \
