@@ -37,6 +37,10 @@ run() {   # run <label> <plugin config json> [server flags]
   python bench/replay.py --backend sglang --url "http://127.0.0.1:$PORT" --trace "$TRACE" \
     --schedule "$SCHEDULE" --time-scale "$TIME_SCALE" --label "$label" \
     --out "results/policy_${label}_${SLURM_JOB_ID}.json" || echo "replay $label failed"
+  if ! server_ok "$log"; then   # never keep numbers from another server
+    echo "INVALID $label: this job's server was not serving the whole replay"
+    mv "results/policy_${label}_${SLURM_JOB_ID}.json" "results/policy_${label}_${SLURM_JOB_ID}.json.invalid" 2>/dev/null || true
+  fi
   echo "$label flags: ${SERVER_FLAGS_USED:-default}" >> "results/policy_flags_${SLURM_JOB_ID}.txt"
   stop_server
 }

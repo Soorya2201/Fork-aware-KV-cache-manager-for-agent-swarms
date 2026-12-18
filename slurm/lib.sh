@@ -1,5 +1,24 @@
 # Shared helpers for the job scripts.
+# set -a exports every setting in carc.env, so Python sees them too (ZAGE_DIR was invisible to
+# trace/run_zage_traced.py without it, and fc_trace7b failed with "No module named 'agents'").
+set -a
 source "${SLURM_SUBMIT_DIR:-$(pwd)}/slurm/carc.env"
+set +a
+# One port per job. Several jobs can share a node; with one fixed port the second server failed
+# to bind and its replay silently ran against the other job's server (run 20261213_0145).
+PORT=$(python3 -c '
+import socket, sys
+base, job = int(sys.argv[1]), int(sys.argv[2])
+for i in range(2000):
+    p = base + (job + i) % 2000
+    s = socket.socket()
+    try:
+        s.bind(("127.0.0.1", p)); s.close(); print(p); break
+    except OSError:
+        s.close()
+' "${PORT:-30000}" "${SLURM_JOB_ID:-0}")
+export PORT
+echo "SGLang port for this job: $PORT"
 cd "$PROJ"
 export PATH=$HOME/.local/bin:$PATH
 source .venv/bin/activate
@@ -44,6 +63,9 @@ SERVER_FLAGS_USED=""
 
 _try_server() {   # _try_server <log> <flagset> [extra flags...] ; 0 = up
   local log=$1 set=$2; shift 2
+  if curl -s -m 2 "localhost:$PORT/health" >/dev/null; then
+    echo "port $PORT is already served by another process; refusing to start" >&2; return 1
+  fi
   # setsid: the server and its scheduler children share one process group we can kill.
   # shellcheck disable=SC2086
   setsid python -m sglang.launch_server --model-path "$MODEL" --port "$PORT" $set "$@" > "$log" 2>&1 &
@@ -54,7 +76,16 @@ _try_server() {   # _try_server <log> <flagset> [extra flags...] ; 0 = up
     if (( SECONDS - t0 > SERVER_START_TIMEOUT )); then echo "start timed out"; stop_server; return 1; fi
     sleep 5
   done
+  # the server that answered must be ours: still alive and bound to this job's port
+  sleep 2
+  if ! kill -0 $SERVER_PID 2>/dev/null || grep -q "address already in use" "$log"; then
+    echo "the server answering on port $PORT is not this job's server" >&2; stop_server; return 1
+  fi
   return 0
+}
+
+server_ok() {   # server_ok <log>: 0 if this job's server is still the one serving (check after a replay)
+  [ -n "${SERVER_PID:-}" ] && kill -0 "$SERVER_PID" 2>/dev/null && ! grep -q "address already in use" "$1"
 }
 
 start_server() {   # start_server <log> [extra sglang flags...]

@@ -27,6 +27,10 @@ pass() {   # pass <label> [server flags]
     --schedule "$SCHEDULE" --time-scale "$TIME_SCALE" --label "$label" \
     --out "results/replay_${label}_${SLURM_JOB_ID}.json" || echo "replay $label failed"
   curl -s "localhost:$PORT/metrics" > "results/metrics_${label}_${SLURM_JOB_ID}.txt" || true
+  if ! server_ok "logs/sglang_${label}_${SLURM_JOB_ID}.log"; then   # never keep numbers from another server
+    echo "INVALID $label: this job's server was not serving the whole replay"
+    mv "results/replay_${label}_${SLURM_JOB_ID}.json" "results/replay_${label}_${SLURM_JOB_ID}.json.invalid" 2>/dev/null || true
+  fi
   stop_server
 }
 pass noradix --disable-radix-cache

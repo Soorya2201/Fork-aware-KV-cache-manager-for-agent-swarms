@@ -78,7 +78,7 @@ def main():
     ap.add_argument("--backend", choices=["sglang", "openai", "ollama"], required=True)
     ap.add_argument("--url", required=True)
     ap.add_argument("--model", default="Qwen/Qwen2.5-7B-Instruct")
-    ap.add_argument("--lengths", default="512,1024,2048,4096,8192,16384,32768")
+    ap.add_argument("--lengths", default="512,1024,2048,4096,8192,16384,32000")
     ap.add_argument("--reps", type=int, default=10)
     ap.add_argument("--warmup", type=int, default=2)
     ap.add_argument("--name", required=True)
