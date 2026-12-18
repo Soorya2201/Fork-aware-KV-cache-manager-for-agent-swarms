@@ -2,7 +2,7 @@
 #SBATCH --job-name=fc_policies
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=64G
-#SBATCH --time=14:00:00
+#SBATCH --time=08:00:00   # 4 replays took 4h54m in run 20261213_0145; 14 h never fit before CARC maintenance
 #SBATCH --output=logs/%x_%j.out
 # Phase 4.1: eviction policies inside SGLang, KV pool capped at PRESSURE_TOKENS so eviction
 # decisions matter. RUNS picks the policies (run_all.sh submits two of these in parallel):
