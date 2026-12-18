@@ -4,6 +4,8 @@
 next to speak, so the LRU eviction that serving engines use throws away exactly the KV cache that
 is about to be reused.
 
+> **Note (2026-12-18): the GPU numbers below are being re-measured.** In this run, jobs sharing a node also shared one server port, so the LRU baseline, distaware, no-radix and radix replays did not run alone on their own server (fixed in d2b2256). The LFU, SLRU, Continuum, TTL and fork-aware runs were not affected.
+
 **Headline result (real GPU).** We replayed a recorded 13-agent workload (1,190 calls, 2.56M prompt
 tokens) on SGLang with Qwen2.5-7B on an NVIDIA A40, with the KV pool capped at 20K tokens. Pinning
 each idle agent until its predicted return served **44.2% of prompt tokens from cache, against 18.4%
