@@ -160,9 +160,13 @@ Details: [docs/CARC_RUNBOOK.md](docs/CARC_RUNBOOK.md).
   baseline; this was a pre-registered hypothesis and it failed.
 - **The simulator and the GPU disagree under memory pressure.** They match within 1.1% with an
   uncapped pool but differ by 10-56% with a capped one, and the simulator ranks fork-aware above
-  distribution-aware while SGLang ranks them the other way. The distribution-aware result (44.2%)
-  is above the simulator's own oracle (37%), so the simulator is missing a reuse path that SGLang
-  exploits. Until that is explained, treat the 2.4x as a measured but not yet understood number.
+  distribution-aware while SGLang ranks them the other way.
+- **The 44.2% (above the simulator's 37% oracle) is explained, and it is not a real result.** The
+  distribution-aware replay shared one server with the LRU replay of the same trace (the port bug
+  in the note at the top). Its first call from each agent, which should mostly miss, was served
+  83.6% from cache, against 44.6% for the clean fork-aware run: it was reusing the other replay's
+  copy of the same contexts. So the "missing reuse path" was another client, not SGLang, and the
+  2.4x headline should be treated as void until the clean re-run replaces it.
 - **One replay per policy on the GPU**, so the GPU rows have no confidence intervals yet.
 - **Tail latency did not improve** with distribution-aware pinning (p90 413 ms, same as LRU).
 - Inside SGLang the policies key their thresholds on context length, not on agent identity, which
