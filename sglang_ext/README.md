@@ -30,3 +30,24 @@ Limitation: the server cannot tell which agent a node belongs to, so `distaware`
 threshold per context-length bucket, not the per-agent fit. Per-agent thresholds need a
 request-level hint (for example `extra_body` passed through to the scheduler); that is the
 next step.
+
+## `--attention-backend forkquant` (Phase 5.3, not yet measured on a GPU)
+
+`forkquant_backend.py` adds a decode attention backend for forks that share a prefix. With the
+radix cache on, forks of one context point at the same KV slots; the backend groups the decode
+batch by those slots, keeps an INT8 or INT4 copy of each shared prefix, and runs
+`kernels/quant_prefix_attn.py`: the prefix is read once per group, in low bit, then each fork's
+own suffix is attended in FP16/BF16 and the two are merged exactly (log-sum-exp).
+
+```bash
+FORKQUANT_CONFIG='{"bits": 8}' PYTHONPATH=$PROJ/sglang_ext:$PROJ/kernels \
+python -m sglang.launch_server --model-path Qwen/Qwen2.5-7B-Instruct \
+  --attention-backend forkquant --disable-cuda-graph --disable-piecewise-cuda-graph
+```
+
+`bits` 16 runs the same kernel on the unquantized prefix (isolates the storage format from the
+kernel). The log prints `[forkquant] {...}` with how many decode requests went through a group.
+Limits: the FP16 prefix stays in SGLang's pool, so the prototype adds the low-bit copy rather
+than replacing it (the memory saving is measured at kernel level); it needs CUDA graphs off.
+`test_forkquant.py` checks the grouping and gather logic on a CPU; `slurm/forkquant.sbatch`
+runs the kernel tests, the benchmark against FlashInfer cascade, and the answer comparison.
