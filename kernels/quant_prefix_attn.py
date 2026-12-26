@@ -24,7 +24,7 @@ d + D/2 in the high nibble of byte d, so the kernel works on two D/2 halves and 
 interleave. Scales and zeros are fp16, counted in the byte totals (`prefix_nbytes`).
 
 Kernels (CUDA + Triton, so CARC only):
-  _prefix_kernel  grid (G*Hk, query blocks, prefix chunks): partial softmax over one chunk
+  _prefix_kernel  grid (query blocks, G*Hk, prefix chunks): partial softmax over one chunk
                   for up to BLOCK_Q (fork, head) query rows. Query rows are tiled, so 32
                   forks x 7 heads no longer need a 224-row tile (that ran out of shared
                   memory on the A40 in run 20261213_0145).
@@ -169,8 +169,10 @@ if HAS_TRITON:
                        D: tl.constexpr, R: tl.constexpr, BITS: tl.constexpr, GV: tl.constexpr,
                        QBLK: tl.constexpr, BLOCK_Q: tl.constexpr, BLOCK_N: tl.constexpr):
         HALF: tl.constexpr = D // 2
-        gh = tl.program_id(0)
-        qb = tl.program_id(1)
+        # query block is the fastest grid axis: the programs that read the same prefix chunk run
+        # back to back, so the 2nd..nth reads of that chunk come from L2 instead of HBM
+        qb = tl.program_id(0)
+        gh = tl.program_id(1)
         c = tl.program_id(2)
         g = gh // HK
         h = gh % HK
@@ -383,7 +385,7 @@ def quant_shared_prefix_attention(q, qp, k_suf, v_suf, suf_len, sm_scale=None, c
             continue
         try:
             n_qb = _cdiv(FR, bq)
-            _prefix_kernel[(G * Hk, n_qb, n_chunks)](
+            _prefix_kernel[(n_qb, G * Hk, n_chunks)](
                 q, kc, ks, kz, vc, vs, vz, M, L, O,
                 P, FR, Hk, chunk, C1,
                 q.stride(0), q.stride(1), q.stride(2),

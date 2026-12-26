@@ -146,7 +146,7 @@ def ours(a, bits):
     torch.cuda.synchronize()
     suffix_bytes = 2 * int(sl.sum()) * kp.shape[2] * kp.shape[3] * kp.element_size()
     fn = lambda: quant_shared_prefix_attention(q, qp, ks, vs, sl)  # noqa: E731
-    return fn, prefix_nbytes(qp) + suffix_bytes, s.elapsed_time(e)
+    return fn, prefix_nbytes(qp) + suffix_bytes, s.elapsed_time(e), prefix_nbytes(qp)
 
 
 def main():
@@ -186,6 +186,7 @@ def main():
                 fn, nbytes = built[0], built[1]
                 if len(built) > 2:
                     row[name + "_quantize_ms"] = built[2]
+                    row[name + "_prefix_MB"] = built[3] / 2**20
                 out = fn().float().reshape(G, F, Hq, D)
                 row[name + "_kv_MB"] = nbytes / 2**20
                 if exact is not None:

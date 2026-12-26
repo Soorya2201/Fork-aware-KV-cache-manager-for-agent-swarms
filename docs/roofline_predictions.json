@@ -1,0 +1,1791 @@
+{
+  "assumptions": {
+    "eta_bw": 0.8,
+    "eta_tc": 0.5,
+    "eta_cc": 0.5,
+    "launch_s": 5e-06,
+    "gpus": {
+      "a40": {
+        "bw": 696000000000.0,
+        "tc": 149700000000000.0,
+        "cc": 37400000000000.0,
+        "sms": 84
+      },
+      "a100": {
+        "bw": 1555000000000.0,
+        "tc": 312000000000000.0,
+        "cc": 19500000000000.0,
+        "sms": 108
+      },
+      "l40s": {
+        "bw": 864000000000.0,
+        "tc": 362000000000000.0,
+        "cc": 91600000000000.0,
+        "sms": 142
+      }
+    },
+    "bytes_per_element": {
+      "fp16": [
+        2.0,
+        2.0
+      ],
+      "fp8": [
+        1.0,
+        1.0
+      ],
+      "int8": [
+        1.0625,
+        1.03125
+      ],
+      "int4": [
+        0.5625,
+        0.625
+      ]
+    }
+  },
+  "predictions": [
+    {
+      "gpu": "a40",
+      "G": 1,
+      "F": 4,
+      "P": 4096,
+      "S": 256,
+      "no_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 34.0,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 0.06902942528735632
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 10.0,
+          "intensity_flop_per_B": 23.8,
+          "bound": "memory",
+          "ms": 0.033832183908045974
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 5.0,
+          "intensity_flop_per_B": 47.6,
+          "bound": "memory",
+          "ms": 0.02441609195402299
+        },
+        "ours_fp16": {
+          "bytes_MB": 14.776611328125,
+          "intensity_flop_per_B": 16.106534489880215,
+          "bound": "memory",
+          "ms": 0.042827586206896556
+        },
+        "ours_int8": {
+          "bytes_MB": 10.964111328125,
+          "intensity_flop_per_B": 21.707185642076197,
+          "bound": "memory",
+          "ms": 0.03564781609195403
+        },
+        "ours_int4": {
+          "bytes_MB": 9.151611328125,
+          "intensity_flop_per_B": 26.006349206349206,
+          "bound": "memory",
+          "ms": 0.032234482758620696
+        }
+      },
+      "perfect_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 34.0,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 0.06902942528735632
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 10.0,
+          "intensity_flop_per_B": 23.8,
+          "bound": "memory",
+          "ms": 0.033832183908045974
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 5.0,
+          "intensity_flop_per_B": 47.6,
+          "bound": "memory",
+          "ms": 0.02441609195402299
+        },
+        "ours_fp16": {
+          "bytes_MB": 14.776611328125,
+          "intensity_flop_per_B": 16.106534489880215,
+          "bound": "memory",
+          "ms": 0.042827586206896556
+        },
+        "ours_int8": {
+          "bytes_MB": 10.964111328125,
+          "intensity_flop_per_B": 21.707185642076197,
+          "bound": "memory",
+          "ms": 0.03564781609195403
+        },
+        "ours_int4": {
+          "bytes_MB": 9.151611328125,
+          "intensity_flop_per_B": 26.006349206349206,
+          "bound": "memory",
+          "ms": 0.032234482758620696
+        }
+      }
+    },
+    {
+      "gpu": "a40",
+      "G": 1,
+      "F": 13,
+      "P": 6000,
+      "S": 304,
+      "no_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 160.0625,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 0.3064326436781609
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 19.4375,
+          "intensity_flop_per_B": 57.643086816720256,
+          "bound": "memory",
+          "ms": 0.051605057471264364
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 9.71875,
+          "intensity_flop_per_B": 115.28617363344051,
+          "bound": "memory",
+          "ms": 0.033302528735632185
+        },
+        "ours_fp16": {
+          "bytes_MB": 39.0987548828125,
+          "intensity_flop_per_B": 28.656603090256855,
+          "bound": "memory",
+          "ms": 0.08863149425287356
+        },
+        "ours_int8": {
+          "bytes_MB": 27.9293212890625,
+          "intensity_flop_per_B": 40.11688964453205,
+          "bound": "memory",
+          "ms": 0.06759701149425287
+        },
+        "ours_int4": {
+          "bytes_MB": 22.6192626953125,
+          "intensity_flop_per_B": 49.53466057194666,
+          "bound": "memory",
+          "ms": 0.05759701149425288
+        }
+      },
+      "perfect_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 160.0625,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 0.3064326436781609
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 19.4375,
+          "intensity_flop_per_B": 57.643086816720256,
+          "bound": "memory",
+          "ms": 0.051605057471264364
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 9.71875,
+          "intensity_flop_per_B": 115.28617363344051,
+          "bound": "memory",
+          "ms": 0.033302528735632185
+        },
+        "ours_fp16": {
+          "bytes_MB": 27.3800048828125,
+          "intensity_flop_per_B": 40.92174215437567,
+          "bound": "memory",
+          "ms": 0.06656252873563219
+        },
+        "ours_int8": {
+          "bytes_MB": 21.7952880859375,
+          "intensity_flop_per_B": 51.40732692232297,
+          "bound": "memory",
+          "ms": 0.05604528735632184
+        },
+        "ours_int4": {
+          "bytes_MB": 19.1402587890625,
+          "intensity_flop_per_B": 58.53826284941676,
+          "bound": "memory",
+          "ms": 0.05104528735632184
+        }
+      }
+    },
+    {
+      "gpu": "a40",
+      "G": 4,
+      "F": 13,
+      "P": 6000,
+      "S": 304,
+      "no_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 640.25,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 1.2107305747126438
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 77.75,
+          "intensity_flop_per_B": 57.643086816720256,
+          "bound": "memory",
+          "ms": 0.16142022988505747
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 38.875,
+          "intensity_flop_per_B": 115.28617363344051,
+          "bound": "memory",
+          "ms": 0.08821011494252873
+        },
+        "ours_fp16": {
+          "bytes_MB": 133.28955078125,
+          "intensity_flop_per_B": 33.624166138539145,
+          "bound": "memory",
+          "ms": 0.2660133333333333
+        },
+        "ours_int8": {
+          "bytes_MB": 88.61181640625,
+          "intensity_flop_per_B": 50.57734037922161,
+          "bound": "memory",
+          "ms": 0.18187540229885057
+        },
+        "ours_int4": {
+          "bytes_MB": 67.37158203125,
+          "intensity_flop_per_B": 66.52285525848511,
+          "bound": "memory",
+          "ms": 0.1418754022988506
+        }
+      },
+      "perfect_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 640.25,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 1.2107305747126438
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 77.75,
+          "intensity_flop_per_B": 57.643086816720256,
+          "bound": "memory",
+          "ms": 0.16142022988505747
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 38.875,
+          "intensity_flop_per_B": 115.28617363344051,
+          "bound": "memory",
+          "ms": 0.08821011494252873
+        },
+        "ours_fp16": {
+          "bytes_MB": 86.41455078125,
+          "intensity_flop_per_B": 51.86337207659752,
+          "bound": "memory",
+          "ms": 0.17773747126436784
+        },
+        "ours_int8": {
+          "bytes_MB": 64.07568359375,
+          "intensity_flop_per_B": 69.94463029711874,
+          "bound": "memory",
+          "ms": 0.13566850574712644
+        },
+        "ours_int4": {
+          "bytes_MB": 53.45556640625,
+          "intensity_flop_per_B": 83.84066059537619,
+          "bound": "memory",
+          "ms": 0.11566850574712643
+        }
+      }
+    },
+    {
+      "gpu": "a40",
+      "G": 1,
+      "F": 32,
+      "P": 16384,
+      "S": 512,
+      "no_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 1056.0,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 1.993678620689655
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 96.0,
+          "intensity_flop_per_B": 77.0,
+          "bound": "memory",
+          "ms": 0.1957889655172414
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 48.0,
+          "intensity_flop_per_B": 154.0,
+          "bound": "compute",
+          "ms": 0.11855476008016032
+        },
+        "ours_fp16": {
+          "bytes_MB": 169.775390625,
+          "intensity_flop_per_B": 43.539879206212255,
+          "bound": "memory",
+          "ms": 0.3347241379310345
+        },
+        "ours_int8": {
+          "bytes_MB": 108.775390625,
+          "intensity_flop_per_B": 67.95654750148134,
+          "bound": "memory",
+          "ms": 0.21984781609195403
+        },
+        "ours_int4": {
+          "bytes_MB": 79.775390625,
+          "intensity_flop_per_B": 92.66015424164524,
+          "bound": "memory",
+          "ms": 0.1652344827586207
+        }
+      },
+      "perfect_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 1056.0,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 1.993678620689655
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 64.0,
+          "intensity_flop_per_B": 115.5,
+          "bound": "memory",
+          "ms": 0.13552597701149424
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 32.0,
+          "intensity_flop_per_B": 231.0,
+          "bound": "compute",
+          "ms": 0.11855476008016032
+        },
+        "ours_fp16": {
+          "bytes_MB": 73.775390625,
+          "intensity_flop_per_B": 100.19601302517671,
+          "bound": "memory",
+          "ms": 0.1539351724137931
+        },
+        "ours_int8": {
+          "bytes_MB": 58.525390625,
+          "intensity_flop_per_B": 126.30415484732188,
+          "bound": "compute",
+          "ms": 0.12932088799459882
+        },
+        "ours_int4": {
+          "bytes_MB": 51.275390625,
+          "intensity_flop_per_B": 144.16272426008456,
+          "bound": "compute",
+          "ms": 0.12932088799459882
+        }
+      }
+    },
+    {
+      "gpu": "a40",
+      "G": 8,
+      "F": 8,
+      "P": 2048,
+      "S": 128,
+      "no_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 272.0,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 0.5172354022988506
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 48.0,
+          "intensity_flop_per_B": 39.666666666666664,
+          "bound": "memory",
+          "ms": 0.10539448275862069
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 24.0,
+          "intensity_flop_per_B": 79.33333333333333,
+          "bound": "memory",
+          "ms": 0.060197241379310346
+        },
+        "ours_fp16": {
+          "bytes_MB": 58.6640625,
+          "intensity_flop_per_B": 32.45598614995339,
+          "bound": "memory",
+          "ms": 0.12547724137931035
+        },
+        "ours_int8": {
+          "bytes_MB": 43.4140625,
+          "intensity_flop_per_B": 43.85675724311679,
+          "bound": "memory",
+          "ms": 0.09675816091954022
+        },
+        "ours_int4": {
+          "bytes_MB": 36.1640625,
+          "intensity_flop_per_B": 52.64895225750702,
+          "bound": "memory",
+          "ms": 0.0831048275862069
+        }
+      },
+      "perfect_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 272.0,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 0.5172354022988506
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 48.0,
+          "intensity_flop_per_B": 39.666666666666664,
+          "bound": "memory",
+          "ms": 0.10539448275862069
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 24.0,
+          "intensity_flop_per_B": 79.33333333333333,
+          "bound": "memory",
+          "ms": 0.060197241379310346
+        },
+        "ours_fp16": {
+          "bytes_MB": 58.6640625,
+          "intensity_flop_per_B": 32.45598614995339,
+          "bound": "memory",
+          "ms": 0.12547724137931035
+        },
+        "ours_int8": {
+          "bytes_MB": 43.4140625,
+          "intensity_flop_per_B": 43.85675724311679,
+          "bound": "memory",
+          "ms": 0.09675816091954022
+        },
+        "ours_int4": {
+          "bytes_MB": 36.1640625,
+          "intensity_flop_per_B": 52.64895225750702,
+          "bound": "memory",
+          "ms": 0.0831048275862069
+        }
+      }
+    },
+    {
+      "gpu": "a40",
+      "G": 1,
+      "F": 64,
+      "P": 32000,
+      "S": 256,
+      "no_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 4032.0,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 7.598136551724138
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 282.0,
+          "intensity_flop_per_B": 100.08510638297872,
+          "bound": "memory",
+          "ms": 0.5460675862068967
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 141.0,
+          "intensity_flop_per_B": 200.17021276595744,
+          "bound": "compute",
+          "ms": 0.41039090212424845
+        },
+        "ours_fp16": {
+          "bytes_MB": 481.94140625,
+          "intensity_flop_per_B": 58.563135754638225,
+          "bound": "memory",
+          "ms": 0.9226009195402299
+        },
+        "ours_int8": {
+          "bytes_MB": 273.4453125,
+          "intensity_flop_per_B": 103.21625096425817,
+          "bound": "memory",
+          "ms": 0.5299572413793103
+        },
+        "ours_int4": {
+          "bytes_MB": 174.32421875,
+          "intensity_flop_per_B": 161.90521433213078,
+          "bound": "compute",
+          "ms": 0.447189190894302
+        }
+      },
+      "perfect_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 4032.0,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 7.598136551724138
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 94.5,
+          "intensity_flop_per_B": 298.6666666666667,
+          "bound": "compute",
+          "ms": 0.41039090212424845
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 47.25,
+          "intensity_flop_per_B": 597.3333333333334,
+          "bound": "compute",
+          "ms": 0.41039090212424845
+        },
+        "ours_fp16": {
+          "bytes_MB": 106.94140625,
+          "intensity_flop_per_B": 263.92022500639223,
+          "bound": "compute",
+          "ms": 0.41039090212424845
+        },
+        "ours_int8": {
+          "bytes_MB": 77.15625,
+          "intensity_flop_per_B": 365.8031591737546,
+          "bound": "compute",
+          "ms": 0.447189190894302
+        },
+        "ours_int4": {
+          "bytes_MB": 62.99609375,
+          "intensity_flop_per_B": 448.02777950021704,
+          "bound": "compute",
+          "ms": 0.447189190894302
+        }
+      }
+    },
+    {
+      "gpu": "a40",
+      "G": 16,
+      "F": 4,
+      "P": 8192,
+      "S": 64,
+      "no_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 1032.0,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 1.9484813793103448
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 264.0,
+          "intensity_flop_per_B": 27.363636363636363,
+          "bound": "memory",
+          "ms": 0.5121696551724139
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 132.0,
+          "intensity_flop_per_B": 54.72727272727273,
+          "bound": "memory",
+          "ms": 0.2635848275862069
+        },
+        "ours_fp16": {
+          "bytes_MB": 269.33203125,
+          "intensity_flop_per_B": 26.82191184788757,
+          "bound": "memory",
+          "ms": 0.5222110344827586
+        },
+        "ours_int8": {
+          "bytes_MB": 147.33203125,
+          "intensity_flop_per_B": 49.03210753771509,
+          "bound": "memory",
+          "ms": 0.2924583908045977
+        },
+        "ours_int4": {
+          "bytes_MB": 89.33203125,
+          "intensity_flop_per_B": 80.86685032139577,
+          "bound": "memory",
+          "ms": 0.18323172413793104
+        }
+      },
+      "perfect_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 1032.0,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 1.9484813793103448
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 264.0,
+          "intensity_flop_per_B": 27.363636363636363,
+          "bound": "memory",
+          "ms": 0.5121696551724139
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 132.0,
+          "intensity_flop_per_B": 54.72727272727273,
+          "bound": "memory",
+          "ms": 0.2635848275862069
+        },
+        "ours_fp16": {
+          "bytes_MB": 269.33203125,
+          "intensity_flop_per_B": 26.82191184788757,
+          "bound": "memory",
+          "ms": 0.5222110344827586
+        },
+        "ours_int8": {
+          "bytes_MB": 147.33203125,
+          "intensity_flop_per_B": 49.03210753771509,
+          "bound": "memory",
+          "ms": 0.2924583908045977
+        },
+        "ours_int4": {
+          "bytes_MB": 89.33203125,
+          "intensity_flop_per_B": 80.86685032139577,
+          "bound": "memory",
+          "ms": 0.18323172413793104
+        }
+      }
+    },
+    {
+      "gpu": "a100",
+      "G": 1,
+      "F": 4,
+      "P": 4096,
+      "S": 256,
+      "no_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 34.0,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 0.03365882958199357
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 10.0,
+          "intensity_flop_per_B": 23.8,
+          "bound": "memory",
+          "ms": 0.023429067524115756
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 5.0,
+          "intensity_flop_per_B": 47.6,
+          "bound": "memory",
+          "ms": 0.01921453376205788
+        },
+        "ours_fp16": {
+          "bytes_MB": 16.109619140625,
+          "intensity_flop_per_B": 14.773781920133363,
+          "bound": "memory",
+          "ms": 0.028578906752411575
+        },
+        "ours_int8": {
+          "bytes_MB": 12.297119140625,
+          "intensity_flop_per_B": 19.35412654608986,
+          "bound": "memory",
+          "ms": 0.025365324758842445
+        },
+        "ours_int4": {
+          "bytes_MB": 10.484619140625,
+          "intensity_flop_per_B": 22.6999185004075,
+          "bound": "memory",
+          "ms": 0.023837556270096465
+        }
+      },
+      "perfect_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 34.0,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 0.03365882958199357
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 10.0,
+          "intensity_flop_per_B": 23.8,
+          "bound": "memory",
+          "ms": 0.023429067524115756
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 5.0,
+          "intensity_flop_per_B": 47.6,
+          "bound": "memory",
+          "ms": 0.01921453376205788
+        },
+        "ours_fp16": {
+          "bytes_MB": 16.109619140625,
+          "intensity_flop_per_B": 14.773781920133363,
+          "bound": "memory",
+          "ms": 0.028578906752411575
+        },
+        "ours_int8": {
+          "bytes_MB": 12.297119140625,
+          "intensity_flop_per_B": 19.35412654608986,
+          "bound": "memory",
+          "ms": 0.025365324758842445
+        },
+        "ours_int4": {
+          "bytes_MB": 10.484619140625,
+          "intensity_flop_per_B": 22.6999185004075,
+          "bound": "memory",
+          "ms": 0.023837556270096465
+        }
+      }
+    },
+    {
+      "gpu": "a100",
+      "G": 1,
+      "F": 13,
+      "P": 6000,
+      "S": 304,
+      "no_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 160.0625,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 0.13991776205787784
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 19.4375,
+          "intensity_flop_per_B": 57.643086816720256,
+          "bound": "memory",
+          "ms": 0.031384
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 9.71875,
+          "intensity_flop_per_B": 115.28617363344051,
+          "bound": "memory",
+          "ms": 0.023192000000000004
+        },
+        "ours_fp16": {
+          "bytes_MB": 41.264892578125,
+          "intensity_flop_per_B": 27.152318350974138,
+          "bound": "memory",
+          "ms": 0.04978245659163987
+        },
+        "ours_int8": {
+          "bytes_MB": 30.095458984375,
+          "intensity_flop_per_B": 37.22945380503119,
+          "bound": "memory",
+          "ms": 0.04036766559485531
+        },
+        "ours_int4": {
+          "bytes_MB": 24.785400390625,
+          "intensity_flop_per_B": 45.2055436806178,
+          "bound": "memory",
+          "ms": 0.03589178135048232
+        }
+      },
+      "perfect_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 160.0625,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 0.13991776205787784
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 19.4375,
+          "intensity_flop_per_B": 57.643086816720256,
+          "bound": "memory",
+          "ms": 0.031384
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 9.71875,
+          "intensity_flop_per_B": 115.28617363344051,
+          "bound": "memory",
+          "ms": 0.023192000000000004
+        },
+        "ours_fp16": {
+          "bytes_MB": 29.546142578125,
+          "intensity_flop_per_B": 37.921616909461996,
+          "bound": "memory",
+          "ms": 0.039904643086816724
+        },
+        "ours_int8": {
+          "bytes_MB": 23.96142578125,
+          "intensity_flop_per_B": 46.76005135206733,
+          "bound": "memory",
+          "ms": 0.035197247588424435
+        },
+        "ours_int4": {
+          "bytes_MB": 21.306396484375,
+          "intensity_flop_per_B": 52.58690744920993,
+          "bound": "memory",
+          "ms": 0.032959305466237945
+        }
+      }
+    },
+    {
+      "gpu": "a100",
+      "G": 4,
+      "F": 13,
+      "P": 6000,
+      "S": 304,
+      "no_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 640.25,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 0.5446710482315112
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 77.75,
+          "intensity_flop_per_B": 57.643086816720256,
+          "bound": "memory",
+          "ms": 0.080536
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 38.875,
+          "intensity_flop_per_B": 115.28617363344051,
+          "bound": "memory",
+          "ms": 0.047768000000000005
+        },
+        "ours_fp16": {
+          "bytes_MB": 134.733642578125,
+          "intensity_flop_per_B": 33.26377817924181,
+          "bound": "memory",
+          "ms": 0.12856789710610933
+        },
+        "ours_int8": {
+          "bytes_MB": 90.055908203125,
+          "intensity_flop_per_B": 49.766307279820204,
+          "bound": "memory",
+          "ms": 0.09090873311897106
+        },
+        "ours_int4": {
+          "bytes_MB": 68.815673828125,
+          "intensity_flop_per_B": 65.12687808875755,
+          "bound": "memory",
+          "ms": 0.0730051961414791
+        }
+      },
+      "perfect_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 640.25,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 0.5446710482315112
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 77.75,
+          "intensity_flop_per_B": 57.643086816720256,
+          "bound": "memory",
+          "ms": 0.080536
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 38.875,
+          "intensity_flop_per_B": 115.28617363344051,
+          "bound": "memory",
+          "ms": 0.047768000000000005
+        },
+        "ours_fp16": {
+          "bytes_MB": 87.858642578125,
+          "intensity_flop_per_B": 51.01091786177748,
+          "bound": "memory",
+          "ms": 0.08905664308681671
+        },
+        "ours_int8": {
+          "bytes_MB": 65.519775390625,
+          "intensity_flop_per_B": 68.40301227041871,
+          "bound": "memory",
+          "ms": 0.07022706109324758
+        },
+        "ours_int4": {
+          "bytes_MB": 54.899658203125,
+          "intensity_flop_per_B": 81.63529877395284,
+          "bound": "memory",
+          "ms": 0.06127529260450161
+        }
+      }
+    },
+    {
+      "gpu": "a100",
+      "G": 1,
+      "F": 32,
+      "P": 16384,
+      "S": 512,
+      "no_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 1056.0,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 0.8951095305466238
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 96.0,
+          "intensity_flop_per_B": 77.0,
+          "bound": "memory",
+          "ms": 0.09591904823151125
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 48.0,
+          "intensity_flop_per_B": 154.0,
+          "bound": "compute",
+          "ms": 0.06468637046153847
+        },
+        "ours_fp16": {
+          "bytes_MB": 172.44140625,
+          "intensity_flop_per_B": 42.86673462453279,
+          "bound": "memory",
+          "ms": 0.1603520257234727
+        },
+        "ours_int8": {
+          "bytes_MB": 111.44140625,
+          "intensity_flop_per_B": 66.33082126958533,
+          "bound": "memory",
+          "ms": 0.10893471382636656
+        },
+        "ours_int4": {
+          "bytes_MB": 82.44140625,
+          "intensity_flop_per_B": 89.66368159203981,
+          "bound": "compute",
+          "ms": 0.08533525169230768
+        }
+      },
+      "perfect_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 1056.0,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 0.8951095305466238
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 64.0,
+          "intensity_flop_per_B": 115.5,
+          "bound": "memory",
+          "ms": 0.06894603215434084
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 32.0,
+          "intensity_flop_per_B": 231.0,
+          "bound": "compute",
+          "ms": 0.06468637046153847
+        },
+        "ours_fp16": {
+          "bytes_MB": 76.44140625,
+          "intensity_flop_per_B": 96.70151770657672,
+          "bound": "memory",
+          "ms": 0.07943297749196142
+        },
+        "ours_int8": {
+          "bytes_MB": 61.19140625,
+          "intensity_flop_per_B": 120.80127673156719,
+          "bound": "compute",
+          "ms": 0.08533525169230768
+        },
+        "ours_int4": {
+          "bytes_MB": 53.94140625,
+          "intensity_flop_per_B": 137.03758418422768,
+          "bound": "compute",
+          "ms": 0.08533525169230768
+        }
+      }
+    },
+    {
+      "gpu": "a100",
+      "G": 8,
+      "F": 8,
+      "P": 2048,
+      "S": 128,
+      "no_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 272.0,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 0.23427063665594858
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 48.0,
+          "intensity_flop_per_B": 39.666666666666664,
+          "bound": "memory",
+          "ms": 0.05545952411575562
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 24.0,
+          "intensity_flop_per_B": 79.33333333333333,
+          "bound": "memory",
+          "ms": 0.03522976205787782
+        },
+        "ours_fp16": {
+          "bytes_MB": 60.44140625,
+          "intensity_flop_per_B": 31.501583403347766,
+          "bound": "memory",
+          "ms": 0.0659464694533762
+        },
+        "ours_int8": {
+          "bytes_MB": 45.19140625,
+          "intensity_flop_per_B": 42.131904226813035,
+          "bound": "memory",
+          "ms": 0.05309214147909967
+        },
+        "ours_int4": {
+          "bytes_MB": 37.94140625,
+          "intensity_flop_per_B": 50.18264182024092,
+          "bound": "memory",
+          "ms": 0.046981067524115766
+        }
+      },
+      "perfect_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 272.0,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 0.23427063665594858
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 48.0,
+          "intensity_flop_per_B": 39.666666666666664,
+          "bound": "memory",
+          "ms": 0.05545952411575562
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 24.0,
+          "intensity_flop_per_B": 79.33333333333333,
+          "bound": "memory",
+          "ms": 0.03522976205787782
+        },
+        "ours_fp16": {
+          "bytes_MB": 60.44140625,
+          "intensity_flop_per_B": 31.501583403347766,
+          "bound": "memory",
+          "ms": 0.0659464694533762
+        },
+        "ours_int8": {
+          "bytes_MB": 45.19140625,
+          "intensity_flop_per_B": 42.131904226813035,
+          "bound": "memory",
+          "ms": 0.05309214147909967
+        },
+        "ours_int4": {
+          "bytes_MB": 37.94140625,
+          "intensity_flop_per_B": 50.18264182024092,
+          "bound": "memory",
+          "ms": 0.046981067524115766
+        }
+      }
+    },
+    {
+      "gpu": "a100",
+      "G": 1,
+      "F": 64,
+      "P": 32000,
+      "S": 256,
+      "no_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 4032.0,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 3.4036000257234726
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 282.0,
+          "intensity_flop_per_B": 100.08510638297872,
+          "bound": "memory",
+          "ms": 0.2526997041800643
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 141.0,
+          "intensity_flop_per_B": 200.17021276595744,
+          "bound": "compute",
+          "ms": 0.2047115963076923
+        },
+        "ours_fp16": {
+          "bytes_MB": 483.71875,
+          "intensity_flop_per_B": 58.34795529426965,
+          "bound": "memory",
+          "ms": 0.4227298006430868
+        },
+        "ours_int8": {
+          "bytes_MB": 275.22265625,
+          "intensity_flop_per_B": 102.54969697829883,
+          "bound": "compute",
+          "ms": 0.27528882707692304
+        },
+        "ours_int4": {
+          "bytes_MB": 176.1015625,
+          "intensity_flop_per_B": 160.27115034825428,
+          "bound": "compute",
+          "ms": 0.27528882707692304
+        }
+      },
+      "perfect_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 4032.0,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 3.4036000257234726
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 94.5,
+          "intensity_flop_per_B": 298.6666666666667,
+          "bound": "compute",
+          "ms": 0.2047115963076923
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 47.25,
+          "intensity_flop_per_B": 597.3333333333334,
+          "bound": "compute",
+          "ms": 0.2047115963076923
+        },
+        "ours_fp16": {
+          "bytes_MB": 108.71875,
+          "intensity_flop_per_B": 259.6056338028169,
+          "bound": "compute",
+          "ms": 0.2047115963076923
+        },
+        "ours_int8": {
+          "bytes_MB": 78.93359375,
+          "intensity_flop_per_B": 357.56638788538623,
+          "bound": "compute",
+          "ms": 0.27528882707692304
+        },
+        "ours_int4": {
+          "bytes_MB": 64.7734375,
+          "intensity_flop_per_B": 435.7341695814739,
+          "bound": "compute",
+          "ms": 0.27528882707692304
+        }
+      }
+    },
+    {
+      "gpu": "a100",
+      "G": 16,
+      "F": 4,
+      "P": 8192,
+      "S": 64,
+      "no_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 1032.0,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 0.874879768488746
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 264.0,
+          "intensity_flop_per_B": 27.363636363636363,
+          "bound": "memory",
+          "ms": 0.23752738263665596
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 132.0,
+          "intensity_flop_per_B": 54.72727272727273,
+          "bound": "memory",
+          "ms": 0.126263691318328
+        },
+        "ours_fp16": {
+          "bytes_MB": 271.109375,
+          "intensity_flop_per_B": 26.646072272491498,
+          "bound": "memory",
+          "ms": 0.243519922829582
+        },
+        "ours_int8": {
+          "bytes_MB": 149.109375,
+          "intensity_flop_per_B": 48.44765796919208,
+          "bound": "memory",
+          "ms": 0.14068529903536978
+        },
+        "ours_int4": {
+          "bytes_MB": 91.109375,
+          "intensity_flop_per_B": 79.28931572629051,
+          "bound": "compute",
+          "ms": 0.10485489723076923
+        }
+      },
+      "perfect_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 1032.0,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 0.874879768488746
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 264.0,
+          "intensity_flop_per_B": 27.363636363636363,
+          "bound": "memory",
+          "ms": 0.23752738263665596
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 132.0,
+          "intensity_flop_per_B": 54.72727272727273,
+          "bound": "memory",
+          "ms": 0.126263691318328
+        },
+        "ours_fp16": {
+          "bytes_MB": 271.109375,
+          "intensity_flop_per_B": 26.646072272491498,
+          "bound": "memory",
+          "ms": 0.243519922829582
+        },
+        "ours_int8": {
+          "bytes_MB": 149.109375,
+          "intensity_flop_per_B": 48.44765796919208,
+          "bound": "memory",
+          "ms": 0.14068529903536978
+        },
+        "ours_int4": {
+          "bytes_MB": 91.109375,
+          "intensity_flop_per_B": 79.28931572629051,
+          "bound": "compute",
+          "ms": 0.10485489723076923
+        }
+      }
+    },
+    {
+      "gpu": "l40s",
+      "G": 1,
+      "F": 4,
+      "P": 4096,
+      "S": 256,
+      "no_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 34.0,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 0.05657925925925926
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 10.0,
+          "intensity_flop_per_B": 23.8,
+          "bound": "memory",
+          "ms": 0.03017037037037037
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 5.0,
+          "intensity_flop_per_B": 47.6,
+          "bound": "memory",
+          "ms": 0.022585185185185187
+        },
+        "ours_fp16": {
+          "bytes_MB": 17.220458984375,
+          "intensity_flop_per_B": 13.820769830580563,
+          "bound": "memory",
+          "ms": 0.04112407407407407
+        },
+        "ours_int8": {
+          "bytes_MB": 13.407958984375,
+          "intensity_flop_per_B": 17.75065095868461,
+          "bound": "memory",
+          "ms": 0.03534037037037037
+        },
+        "ours_int4": {
+          "bytes_MB": 11.595458984375,
+          "intensity_flop_per_B": 20.525276344878407,
+          "bound": "memory",
+          "ms": 0.032590740740740747
+        }
+      },
+      "perfect_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 34.0,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 0.05657925925925926
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 10.0,
+          "intensity_flop_per_B": 23.8,
+          "bound": "memory",
+          "ms": 0.03017037037037037
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 5.0,
+          "intensity_flop_per_B": 47.6,
+          "bound": "memory",
+          "ms": 0.022585185185185187
+        },
+        "ours_fp16": {
+          "bytes_MB": 17.220458984375,
+          "intensity_flop_per_B": 13.820769830580563,
+          "bound": "memory",
+          "ms": 0.04112407407407407
+        },
+        "ours_int8": {
+          "bytes_MB": 13.407958984375,
+          "intensity_flop_per_B": 17.75065095868461,
+          "bound": "memory",
+          "ms": 0.03534037037037037
+        },
+        "ours_int4": {
+          "bytes_MB": 11.595458984375,
+          "intensity_flop_per_B": 20.525276344878407,
+          "bound": "memory",
+          "ms": 0.032590740740740747
+        }
+      }
+    },
+    {
+      "gpu": "l40s",
+      "G": 1,
+      "F": 13,
+      "P": 6000,
+      "S": 304,
+      "no_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 160.0625,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 0.2478207407407407
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 19.4375,
+          "intensity_flop_per_B": 57.643086816720256,
+          "bound": "memory",
+          "ms": 0.044487407407407406
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 9.71875,
+          "intensity_flop_per_B": 115.28617363344051,
+          "bound": "memory",
+          "ms": 0.029743703703703706
+        },
+        "ours_fp16": {
+          "bytes_MB": 44.153076171875,
+          "intensity_flop_per_B": 25.37620472101343,
+          "bound": "memory",
+          "ms": 0.08198185185185185
+        },
+        "ours_int8": {
+          "bytes_MB": 32.983642578125,
+          "intensity_flop_per_B": 33.96948949304594,
+          "bound": "memory",
+          "ms": 0.0650374074074074
+        },
+        "ours_int4": {
+          "bytes_MB": 27.673583984375,
+          "intensity_flop_per_B": 40.48761810658927,
+          "bound": "memory",
+          "ms": 0.05698185185185185
+        }
+      },
+      "perfect_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 160.0625,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 0.2478207407407407
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 19.4375,
+          "intensity_flop_per_B": 57.643086816720256,
+          "bound": "memory",
+          "ms": 0.044487407407407406
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 9.71875,
+          "intensity_flop_per_B": 115.28617363344051,
+          "bound": "memory",
+          "ms": 0.029743703703703706
+        },
+        "ours_fp16": {
+          "bytes_MB": 32.434326171875,
+          "intensity_flop_per_B": 34.544805835108505,
+          "bound": "memory",
+          "ms": 0.06420407407407408
+        },
+        "ours_int8": {
+          "bytes_MB": 26.849609375,
+          "intensity_flop_per_B": 41.73012293591329,
+          "bound": "memory",
+          "ms": 0.05573185185185186
+        },
+        "ours_int4": {
+          "bytes_MB": 24.194580078125,
+          "intensity_flop_per_B": 46.30944188252389,
+          "bound": "memory",
+          "ms": 0.05170407407407408
+        }
+      }
+    },
+    {
+      "gpu": "l40s",
+      "G": 4,
+      "F": 13,
+      "P": 6000,
+      "S": 304,
+      "no_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 640.25,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 0.9762829629629629
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 77.75,
+          "intensity_flop_per_B": 57.643086816720256,
+          "bound": "memory",
+          "ms": 0.13294962962962964
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 38.875,
+          "intensity_flop_per_B": 115.28617363344051,
+          "bound": "memory",
+          "ms": 0.07397481481481481
+        },
+        "ours_fp16": {
+          "bytes_MB": 137.621826171875,
+          "intensity_flop_per_B": 32.56569197390806,
+          "bound": "memory",
+          "ms": 0.2237774074074074
+        },
+        "ours_int8": {
+          "bytes_MB": 92.944091796875,
+          "intensity_flop_per_B": 48.21984822655168,
+          "bound": "memory",
+          "ms": 0.15599962962962963
+        },
+        "ours_int4": {
+          "bytes_MB": 71.703857421875,
+          "intensity_flop_per_B": 62.503610839669186,
+          "bound": "memory",
+          "ms": 0.12377740740740742
+        }
+      },
+      "perfect_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 640.25,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 0.9762829629629629
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 77.75,
+          "intensity_flop_per_B": 57.643086816720256,
+          "bound": "memory",
+          "ms": 0.13294962962962964
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 38.875,
+          "intensity_flop_per_B": 115.28617363344051,
+          "bound": "memory",
+          "ms": 0.07397481481481481
+        },
+        "ours_fp16": {
+          "bytes_MB": 90.746826171875,
+          "intensity_flop_per_B": 49.38740217218771,
+          "bound": "memory",
+          "ms": 0.15266629629629633
+        },
+        "ours_int8": {
+          "bytes_MB": 68.407958984375,
+          "intensity_flop_per_B": 65.51503752690053,
+          "bound": "memory",
+          "ms": 0.1187774074074074
+        },
+        "ours_int4": {
+          "bytes_MB": 57.787841796875,
+          "intensity_flop_per_B": 77.55524104453335,
+          "bound": "memory",
+          "ms": 0.1026662962962963
+        }
+      }
+    },
+    {
+      "gpu": "l40s",
+      "G": 1,
+      "F": 32,
+      "P": 16384,
+      "S": 512,
+      "no_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 1056.0,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 1.606991111111111
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 96.0,
+          "intensity_flop_per_B": 77.0,
+          "bound": "memory",
+          "ms": 0.16063555555555556
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 48.0,
+          "intensity_flop_per_B": 154.0,
+          "bound": "memory",
+          "ms": 0.08781777777777777
+        },
+        "ours_fp16": {
+          "bytes_MB": 175.99609375,
+          "intensity_flop_per_B": 42.00093219398513,
+          "bound": "memory",
+          "ms": 0.2819925925925926
+        },
+        "ours_int8": {
+          "bytes_MB": 114.99609375,
+          "intensity_flop_per_B": 64.28044430857027,
+          "bound": "memory",
+          "ms": 0.18945333333333333
+        },
+        "ours_int4": {
+          "bytes_MB": 85.99609375,
+          "intensity_flop_per_B": 85.95739268680445,
+          "bound": "memory",
+          "ms": 0.14545925925925926
+        }
+      },
+      "perfect_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 1056.0,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 1.606991111111111
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 64.0,
+          "intensity_flop_per_B": 115.5,
+          "bound": "memory",
+          "ms": 0.11209037037037037
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 32.0,
+          "intensity_flop_per_B": 231.0,
+          "bound": "memory",
+          "ms": 0.06354518518518518
+        },
+        "ours_fp16": {
+          "bytes_MB": 79.99609375,
+          "intensity_flop_per_B": 92.40451193905952,
+          "bound": "memory",
+          "ms": 0.13635703703703705
+        },
+        "ours_int8": {
+          "bytes_MB": 64.74609375,
+          "intensity_flop_per_B": 114.16904977375566,
+          "bound": "memory",
+          "ms": 0.11322222222222222
+        },
+        "ours_int4": {
+          "bytes_MB": 57.49609375,
+          "intensity_flop_per_B": 128.5652557918337,
+          "bound": "memory",
+          "ms": 0.1022237037037037
+        }
+      }
+    },
+    {
+      "gpu": "l40s",
+      "G": 8,
+      "F": 8,
+      "P": 2048,
+      "S": 128,
+      "no_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 272.0,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 0.4176340740740741
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 48.0,
+          "intensity_flop_per_B": 39.666666666666664,
+          "bound": "memory",
+          "ms": 0.08781777777777777
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 24.0,
+          "intensity_flop_per_B": 79.33333333333333,
+          "bound": "memory",
+          "ms": 0.05140888888888889
+        },
+        "ours_fp16": {
+          "bytes_MB": 63.99609375,
+          "intensity_flop_per_B": 29.75181590673259,
+          "bound": "memory",
+          "ms": 0.11208444444444444
+        },
+        "ours_int8": {
+          "bytes_MB": 48.74609375,
+          "intensity_flop_per_B": 39.059540027245774,
+          "bound": "memory",
+          "ms": 0.08894962962962963
+        },
+        "ours_int4": {
+          "bytes_MB": 41.49609375,
+          "intensity_flop_per_B": 45.88383695754495,
+          "bound": "memory",
+          "ms": 0.07795111111111111
+        }
+      },
+      "perfect_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 272.0,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 0.4176340740740741
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 48.0,
+          "intensity_flop_per_B": 39.666666666666664,
+          "bound": "memory",
+          "ms": 0.08781777777777777
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 24.0,
+          "intensity_flop_per_B": 79.33333333333333,
+          "bound": "memory",
+          "ms": 0.05140888888888889
+        },
+        "ours_fp16": {
+          "bytes_MB": 63.99609375,
+          "intensity_flop_per_B": 29.75181590673259,
+          "bound": "memory",
+          "ms": 0.11208444444444444
+        },
+        "ours_int8": {
+          "bytes_MB": 48.74609375,
+          "intensity_flop_per_B": 39.059540027245774,
+          "bound": "memory",
+          "ms": 0.08894962962962963
+        },
+        "ours_int4": {
+          "bytes_MB": 41.49609375,
+          "intensity_flop_per_B": 45.88383695754495,
+          "bound": "memory",
+          "ms": 0.07795111111111111
+        }
+      }
+    },
+    {
+      "gpu": "l40s",
+      "G": 1,
+      "F": 64,
+      "P": 32000,
+      "S": 256,
+      "no_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 4032.0,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 6.121693333333333
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 282.0,
+          "intensity_flop_per_B": 100.08510638297872,
+          "bound": "memory",
+          "ms": 0.44280444444444444
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 141.0,
+          "intensity_flop_per_B": 200.17021276595744,
+          "bound": "memory",
+          "ms": 0.22890222222222226
+        },
+        "ours_fp16": {
+          "bytes_MB": 489.05078125,
+          "intensity_flop_per_B": 57.711798206027304,
+          "bound": "memory",
+          "ms": 0.7569081481481482
+        },
+        "ours_int8": {
+          "bytes_MB": 280.5546875,
+          "intensity_flop_per_B": 100.60070730416864,
+          "bound": "memory",
+          "ms": 0.44061185185185187
+        },
+        "ours_int4": {
+          "bytes_MB": 181.43359375,
+          "intensity_flop_per_B": 155.56104807630203,
+          "bound": "memory",
+          "ms": 0.2902414814814815
+        }
+      },
+      "perfect_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 4032.0,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 6.121693333333333
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 94.5,
+          "intensity_flop_per_B": 298.6666666666667,
+          "bound": "compute",
+          "ms": 0.17850833714917128
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 47.25,
+          "intensity_flop_per_B": 597.3333333333334,
+          "bound": "compute",
+          "ms": 0.17850833714917128
+        },
+        "ours_fp16": {
+          "bytes_MB": 114.05078125,
+          "intensity_flop_per_B": 247.4687125389595,
+          "bound": "memory",
+          "ms": 0.18801925925925925
+        },
+        "ours_int8": {
+          "bytes_MB": 84.265625,
+          "intensity_flop_per_B": 334.94084924902654,
+          "bound": "compute",
+          "ms": 0.19353296597013198
+        },
+        "ours_int4": {
+          "bytes_MB": 70.10546875,
+          "intensity_flop_per_B": 402.59341394104865,
+          "bound": "compute",
+          "ms": 0.19353296597013198
+        }
+      }
+    },
+    {
+      "gpu": "l40s",
+      "G": 16,
+      "F": 4,
+      "P": 8192,
+      "S": 64,
+      "no_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 1032.0,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 1.5705822222222223
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 264.0,
+          "intensity_flop_per_B": 27.363636363636363,
+          "bound": "memory",
+          "ms": 0.41549777777777774
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 132.0,
+          "intensity_flop_per_B": 54.72727272727273,
+          "bound": "memory",
+          "ms": 0.2152488888888889
+        },
+        "ours_fp16": {
+          "bytes_MB": 272.88671875,
+          "intensity_flop_per_B": 26.472523225353928,
+          "bound": "memory",
+          "ms": 0.4289792592592593
+        },
+        "ours_int8": {
+          "bytes_MB": 150.88671875,
+          "intensity_flop_per_B": 47.876977243896754,
+          "bound": "memory",
+          "ms": 0.24390074074074075
+        },
+        "ours_int4": {
+          "bytes_MB": 92.88671875,
+          "intensity_flop_per_B": 77.77215189873418,
+          "bound": "memory",
+          "ms": 0.1559125925925926
+        }
+      },
+      "perfect_l2": {
+        "fi_decode_fp16": {
+          "bytes_MB": 1032.0,
+          "intensity_flop_per_B": 7.0,
+          "bound": "memory",
+          "ms": 1.5705822222222223
+        },
+        "fi_cascade_fp16": {
+          "bytes_MB": 264.0,
+          "intensity_flop_per_B": 27.363636363636363,
+          "bound": "memory",
+          "ms": 0.41549777777777774
+        },
+        "fi_cascade_fp8": {
+          "bytes_MB": 132.0,
+          "intensity_flop_per_B": 54.72727272727273,
+          "bound": "memory",
+          "ms": 0.2152488888888889
+        },
+        "ours_fp16": {
+          "bytes_MB": 272.88671875,
+          "intensity_flop_per_B": 26.472523225353928,
+          "bound": "memory",
+          "ms": 0.4289792592592593
+        },
+        "ours_int8": {
+          "bytes_MB": 150.88671875,
+          "intensity_flop_per_B": 47.876977243896754,
+          "bound": "memory",
+          "ms": 0.24390074074074075
+        },
+        "ours_int4": {
+          "bytes_MB": 92.88671875,
+          "intensity_flop_per_B": 77.77215189873418,
+          "bound": "memory",
+          "ms": 0.1559125925925926
+        }
+      }
+    }
+  ]
+}

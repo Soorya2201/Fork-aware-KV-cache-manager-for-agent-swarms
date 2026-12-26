@@ -11,6 +11,12 @@ mkdir -p "$DEST/logs"
 # verdict table for every hypothesis (analysis/hypotheses.py), saved as results/hypotheses.md
 "$PROJ/.venv/bin/python" analysis/hypotheses.py --results results --private "$PRIVATE" \
   > "logs/hypotheses_$STAMP.out" 2>&1 || echo "hypothesis check failed, see logs/hypotheses_$STAMP.out"
+# E1 campaign (one replay per job, repeats): validity checks + hypotheses -> results/campaign/report.md
+"$PROJ/.venv/bin/python" analysis/campaign_report.py --results results \
+  > "logs/campaign_report_$STAMP.out" 2>&1 || echo "campaign report failed, see logs/campaign_report_$STAMP.out"
+for f in $(ls -t results/kernel_quant_*_float16.json 2>/dev/null | head -1); do   # E2: model vs measured
+  "$PROJ/.venv/bin/python" analysis/roofline.py --measured "$f" > "results/roofline_vs_measured_$STAMP.md" 2>&1 || true
+done
 rsync -a --exclude 'private/' results/ "$DEST/results/"
 cp logs/*.out logs/*.csv "$DEST/logs/" 2>/dev/null || true
 for f in logs/sglang_*.log; do      # server logs can be large: keep the start and the end
