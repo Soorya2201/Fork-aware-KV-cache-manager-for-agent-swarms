@@ -32,8 +32,10 @@ serve() {   # serve <label> <bits or ''> <sglang flags...>
   if ! _try_server "$log" "" "$@" $COMMON; then
     echo "SKIPPED $label: server failed"; grep -E "Error|Exception" "$log" | tail -5 || true; stop_server; return 0
   fi
+  gpumon_mark "serve_start fq_$label"
   python bench/fork_answers.py --url "http://127.0.0.1:$PORT" --label "$label" \
     --out "results/forkquant_answers_${label}_${J}.json" || echo "answers $label failed"
+  gpumon_mark "serve_end fq_$label"
   if ! server_ok "$log"; then
     echo "INVALID $label: this job's server was not serving the whole run"
     mv "results/forkquant_answers_${label}_${J}.json" "results/forkquant_answers_${label}_${J}.json.invalid" 2>/dev/null || true

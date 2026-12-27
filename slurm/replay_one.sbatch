@@ -57,9 +57,11 @@ start_server "$LOG" "${flags[@]}" > "$OUT/server_$TAG.txt" || { echo "FAILED $TA
 echo "flags: ${SERVER_FLAGS_USED:-default} ${flags[*]}" >> "$OUT/server_$TAG.txt"
 echo "gpu: $(nvidia-smi --query-gpu=name --format=csv,noheader | head -1)" >> "$OUT/server_$TAG.txt"
 curl -s "localhost:$PORT/metrics" > "$OUT/metrics_before_$TAG.txt" || true
+gpumon_mark replay_start "$TAG"
 python bench/replay.py --backend sglang --url "http://127.0.0.1:$PORT" --trace "$TRACE" \
   --schedule "$SCHEDULE" --time-scale "$TIME_SCALE" --label "$POLICY" --out "$OUT/$TAG.json" \
   || echo "replay $TAG failed"
+gpumon_mark replay_end "$TAG"
 curl -s "localhost:$PORT/metrics" > "$OUT/metrics_after_$TAG.txt" || true
 if [ "$POLICY" != noradix ] && [ "$POLICY" != radix ] && [ "$POLICY" != lru ] \
    && ! grep -q "radix eviction policy $POLICY" "$LOG" && ! grep -qi "eviction.*$POLICY" "$LOG"; then

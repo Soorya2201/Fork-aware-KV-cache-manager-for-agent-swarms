@@ -14,10 +14,14 @@ mkdir -p "$DEST/logs"
 # E1 campaign (one replay per job, repeats): validity checks + hypotheses -> results/campaign/report.md
 "$PROJ/.venv/bin/python" analysis/campaign_report.py --results results \
   > "logs/campaign_report_$STAMP.out" 2>&1 || echo "campaign report failed, see logs/campaign_report_$STAMP.out"
-for f in $(ls -t results/kernel_quant_*_float16.json 2>/dev/null | head -1); do   # E2: model vs measured
-  "$PROJ/.venv/bin/python" analysis/roofline.py --measured "$f" > "results/roofline_vs_measured_$STAMP.md" 2>&1 || true
+# E6: Nsight Compute / torch.profiler / serving profiles + GPU telemetry -> results/profile/report.md
+"$PROJ/.venv/bin/python" analysis/profile_report.py --results results \
+  > "logs/profile_report_$STAMP.out" 2>&1 || echo "profile report failed, see logs/profile_report_$STAMP.out"
+for f in results/kernel_quant_*_float16.json; do      # model vs measured for every GPU type
+  [ -f "$f" ] && "$PROJ/.venv/bin/python" analysis/roofline.py --measured "$f" > "results/roofline_vs_measured_$(basename "$f" .json).md" 2>&1 || true
 done
-rsync -a --exclude 'private/' results/ "$DEST/results/"
+# raw profiler reports (.ncu-rep, .nsys-rep, torch traces) stay on scratch: results/profile_raw/
+rsync -a --exclude 'private/' --exclude 'profile_raw/' results/ "$DEST/results/"
 cp logs/*.out logs/*.csv "$DEST/logs/" 2>/dev/null || true
 for f in logs/sglang_*.log; do      # server logs can be large: keep the start and the end
   [ -f "$f" ] && { head -200 "$f"; echo "... [trimmed] ..."; tail -300 "$f"; } > "$DEST/logs/$(basename "$f")"

@@ -29,6 +29,7 @@ CC=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader | head -1)
 GPU=$(nvidia-smi --query-gpu=name --format=csv,noheader | head -1 | tr 'A-Z' 'a-z' | grep -oE 'a100|a40|l40s|h100|v100|p100' | head -1 || true)
 GPU=${GPU:-gpu}
 echo "GPU for this job: $GPU"
+source slurm/gpumon.sh   # per-second GPU telemetry for this job (results/gpumon/)
 # Current torch / SGLang wheels have no kernels for V100 (compute 7.0): stop with a clear message.
 if [ "${CC%%.*}" -lt 8 ]; then
   echo "This GPU has compute capability $CC. SGLang needs 8.0+ (A100, A40, L40S). Set GPU in slurm/carc.env."

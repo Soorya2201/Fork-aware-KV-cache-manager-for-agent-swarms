@@ -13,10 +13,10 @@ How the campaign is staged:
 
 | stage | jobs | why |
 |---|---|---|
-| 0 | `fc_setup`, then the **baselines** (stock SGLang: `lru` capped, `radix`, `noradix`), one replay per job, plus the prefill curve; E2 and E3 in parallel | measure the reference first; everything else is a comparison against it |
+| 0 | `fc_setup`, then the **baselines** (stock SGLang: `lru` capped, `radix`, `noradix`), one replay per job, plus the prefill curve; E2, E3 and E6 in parallel | measure the reference first; everything else is a comparison against it |
 | gate | `fc_gate` (CPU, minutes) | stage 1 starts only if every baseline replay is complete and was alone on its server; otherwise it is cancelled and no GPU hours are spent |
 | 1 | every policy x 3 repeats, one replay per job, all on A40 | repeats give 95% intervals; one replay per job makes server sharing impossible |
-| report | `fc_publish` | `analysis/campaign_report.py`, `analysis/forkquant_report.py`, `analysis/roofline.py --measured`, `analysis/hypotheses.py`; pushes to the private repo |
+| report | `fc_publish` | `analysis/campaign_report.py`, `analysis/forkquant_report.py`, `analysis/roofline.py --measured`, `analysis/profile_report.py`, `analysis/hypotheses.py`; pushes to the private repo |
 
 ## E0. Validity checks (apply to every replay)
 
@@ -105,3 +105,36 @@ policies. Needs a traced tau-bench runner; it will get its own hypotheses here b
 `analysis/roofline.py --sram 32,64,128` estimates DRAM traffic per decode step when an on-chip
 SRAM holds the low-bit shared prefix: for 32 forks x 16K tokens, 67 MB (INT8, GPU-like tiling) vs
 16.8 MB with on-chip reuse. It is a traffic model to discuss accelerator design, not a design.
+
+## E6. What the GPU itself reports (`slurm/profile_kernels.sbatch`, `slurm/profile_serving.sbatch`)
+
+Every job now records GPU telemetry (`slurm/gpumon.sh`, sourced by `slurm/lib.sh`): utilization,
+memory, power, clocks, temperature and throttle reasons every second, plus DCGM counters (SM
+active, occupancy, tensor pipe, DRAM active, PCIe) where `dcgmi` works. Replays and serving runs
+mark their start and end, so energy is integrated over exactly that window. On top of that:
+
+- **Kernel profile, once per GPU type** (A40, A100, L40S, and H100 / H200 if the partition lists
+  them; V100 and P100 cannot run SGLang's Triton kernels). The E2 benchmark on that GPU,
+  torch.profiler time per kernel for every method x shape, Nsight Compute counters (DRAM bytes,
+  L2 hit rate, DRAM and SM throughput, occupancy, registers, waves), and an Nsight Systems timeline
+  of one shape. ncu flushes caches before each kernel and leaves clocks unlocked, so its times
+  compare with the benchmark's. If the cluster blocks counter access (`ERR_NVGPUCTRPERM`), the job
+  records that and P1-P3 read NO DATA. The torch.profiler and telemetry parts do not need it.
+- **Serving profile** (SGLang, Qwen2.5-7B): decode tok/s for 4 groups x {4, 16, 32} forks and a
+  torch.profiler trace of 20 decode steps at 16 forks, for six backends. FlashInfer with CUDA graphs
+  is the production default. FlashInfer, Triton and forkquant at 16 / 8 / 4 bits all run without
+  graphs.
+
+| id | hypothesis (pass rule) | prediction | reasoning |
+|---|---|---|---|
+| P1 | our kernels' measured DRAM bytes lie within [0.85 x perfect-L2 bound, 1.15 x no-L2 bound] on every shape | PASS | the byte model counts every tensor the kernels touch |
+| P2 | INT8 prefix re-reads mostly hit L2 (position <= 0.5 between the bounds) on at least half of the shapes where the bounds differ | A100 PASS, A40 uncertain | consecutive query blocks read the same chunk; A100's L2 is 40 MB vs 6 MB on the A40 |
+| P3 | INT8 reaches >= 50% of peak DRAM throughput on >= 4 shapes the model calls memory-bound | uncertain | small shapes are launch-bound (3 kernels, ~5 us each) |
+| P4 | stock Triton decode at 16 forks: attention >= 30% of decode-step GPU time | PASS, ~50-60% | 64 requests x ~6.3K tokens x 57 KB/token = 23 GB of KV per step vs 15 GB of weights; the 6 MB L2 cannot dedupe a 350 MB shared prefix |
+| P5 | forkquant INT8 decode tok/s >= 1.2x stock Triton at 16 and 32 forks | PASS, 1.3-2.2x | KV per step drops to ~0.8 GB; the upper end is cut by the per-group Python loop and host syncs |
+| P6 | (descriptive, no pass rule) GPU energy per replay for each E1 policy and per output token for each backend | | power x time from the telemetry; reported, not tested |
+
+What we learn: P1/P2 tell us whether the roofline's byte accounting is right and which L2 bound
+applies on each GPU, which fixes the model before it is used for the hardware bridge (E5). If P4
+passes and P5 fails, attention is the bottleneck but our backend's overhead eats the gain: the
+serving trace's launches per step and GPU busy fraction show whether CUDA graphs are the next fix.
