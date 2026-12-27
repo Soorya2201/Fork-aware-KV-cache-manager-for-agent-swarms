@@ -130,7 +130,8 @@ def fi_decode(a):
     # the prefix's last page may be partial; for the decode wrapper the prefix must fill whole
     # pages, so use P a multiple of PAGE in the shapes below
     ws = torch.empty(256 * 2**20, dtype=torch.uint8, device=dev)
-    w = flashinfer.BatchDecodeWithPagedKVCacheWrapper(ws, "NHD")
+    # tensor-core path: the CUDA-core decode kernel rejects GQA group size 7 (Qwen2.5-7B: 28/4)
+    w = flashinfer.BatchDecodeWithPagedKVCacheWrapper(ws, "NHD", use_tensor_cores=True)
     ind, idx, last = _indptr(per_fork, dev)
     w.plan(ind, idx, last, Hq, Hk, D, PAGE, q_data_type=q.dtype, kv_data_type=q.dtype)
     qf = q.reshape(G * F, Hq, D).contiguous()
