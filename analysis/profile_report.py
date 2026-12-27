@@ -143,9 +143,13 @@ def torch_section(R):
 
 
 # ----------------------------------------------------------------------------- serving
-CATS = [("attention", r"attn|attention|flash|decode|_fwd_kernel|prefix_kernel|suffix_kernel|merge_kernel|cascade|sdpa|BatchPrefill"),
+# first match wins. norm/act/rope goes first: FlashInfer's fused norm kernel is named
+# "kernel_cutlass_kernel_flashinfernormkernels..." and would otherwise land in gemm or attention.
+# SGLang's Triton decode kernels are _fwd_grouped_kernel_stage1 / _fwd_kernel_stage2.
+CATS = [("norm/act/rope", r"norm|rms|silu|act_and_mul|gelu|rotary|rope"),
+        ("attention", r"attn|attention|_fwd_\w*kernel|prefix_kernel|suffix_kernel|merge_kernel|cascade|sdpa|"
+                      r"BatchPrefill|BatchDecode|PersistentVariableLength|MergeStates"),
         ("gemm", r"gemm|cutlass|xmma|cublas|wgmma|splitK|matmul|sm\d\d_|ampere_|ada_|Kernel2"),
-        ("norm/act/rope", r"norm|rms|silu|act_and_mul|gelu|rotary|rope"),
         ("sampling", r"sampl|softmax|topk|argmax|multinomial")]
 
 
