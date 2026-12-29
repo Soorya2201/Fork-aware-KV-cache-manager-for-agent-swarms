@@ -80,7 +80,13 @@ def collect(R):
     rows = []
     for p in sorted(glob.glob(f"{R}/campaign/*_r*_*.json")):
         m = re.match(r"(\w+?)_r(\d+)_(\d+)\.json$", os.path.basename(p))
-        if not m or m.group(1).startswith("keep_"):   # keep_<policy>_*.json: the policy's decision log
+        if not m:
+            continue
+        try:                       # keep_* / thresholds_* are the policies' decision logs, not replays
+            d = json.load(open(p))
+        except (OSError, ValueError):
+            d = None
+        if not isinstance(d, dict) or "calls" not in d:
             continue
         valid, why, s = check(p)
         rows.append((m.group(1), int(m.group(2)), m.group(3), valid, why, s))
