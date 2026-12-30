@@ -138,3 +138,58 @@ What we learn: P1/P2 tell us whether the roofline's byte accounting is right and
 applies on each GPU, which fixes the model before it is used for the hardware bridge (E5). If P4
 passes and P5 fails, attention is the bottleneck but our backend's overhead eats the gain: the
 serving trace's launches per step and GPU busy fraction show whether CUDA graphs are the next fix.
+
+## E7. Pool-size sweep, V100 trace (`slurm/campaign_followup.sh`, `ONLY=e7`)
+
+Registered 2026-12-30, before any E7 job ran. E1 measured one pool (20,000 tokens, 1.07 GB). E7 asks
+whether the E1 ranking holds when memory is scarcer (10,000 tokens, 0.53 GB) and when pressure is
+nearly gone (40,000 tokens, 2.14 GB). Setup is exactly E1's: A40, Qwen2.5-7B, SGLang 0.5.10.post1,
+one replay per job, V0-V2, 3 repeats, the same a40 prefill curve and schedule. Policies: lru, lfu,
+ttl, distaware, fadistaware (30 jobs, about 36 A40-hours). Results: `results/followup/e7_v100_<pool>/`,
+report `analysis/followup_report.py`.
+
+Simulator predictions (budget mode, concurrency 2, 10 seeds; private repo `results/sim_followup/`):
+
+| pool | lru | ttl | distaware | fadistaware | Belady oracle |
+|---|---:|---:|---:|---:|---:|
+| 10,000 tokens | 3.6% | 3.7% | 8.7% | 16.9% | 26.5% |
+| 20,000 (E1, real in brackets) | 7.1 (7.9) | 7.2 (20.7) | 21.1 (21.6) | 30.6 (33.4) | 36.9 |
+| 40,000 tokens | 33.2% | 33.3% | 35.7% | 36.6% | 37.1% |
+
+| id | hypothesis (pass rule) | prediction | reasoning |
+|---|---|---|---|
+| H15 | simulator within 3 points of real for lru, distaware, fadistaware at 10K and at 40K | PASS | it was within 2.8 points for these at 20K |
+| H16 | 10K: fadistaware beats LRU by >= 5 points (CI excludes 0) | PASS | LRU evicts the agent that speaks next; the gap grows as memory shrinks |
+| H17 | 10K: fadistaware beats LFU by >= 5 points (CI excludes 0) | FAIL | LFU tied us at 20K (H11). We test whether scarcer memory separates them; we expect it does not |
+| H18 | 40K: every policy within 4 points of uncapped radix (36.7%) | PASS | at 2.1 GB the pool holds almost every live context (peak keep-all KV is 1.67 GB) |
+| H23 | 10K: fadistaware lowers median TTFT vs LRU (CI excludes 0) | PASS | more cached prefix, less prefill |
+
+## E8. Second workload: the fresh 7B trace (`slurm/campaign_followup.sh`, `ONLY=e8`)
+
+Registered 2026-12-30. E1 used one trace (2 sessions x 46 rounds). E8 replays the 7B trace from E3
+(`zage_trace_7b_a100_16507259`, 1,560 calls, 20 sessions x 6 rounds, 13 agents, same-agent idle gap
+median 23.5 s) on the same A40 setup. Its schedule comes from forkcache-sim `--schedule-out`
+(concurrency 2), stored in the private repo as `results/schedule_7b_a100_16507259.json`. Pools 10,000
+and 20,000 tokens plus uncapped radix; 33 jobs, about 17 A40-hours. TTL for `ttl` = 1.25 x mean gap
+= 29.2 s (fitted by `analysis/fit_thresholds.py` from the trace, as in E1).
+
+Simulator predictions: 10K: lru 8.9%, ttl 8.8%, distaware 13.4%, fadistaware 24.3%, oracle 31.6%.
+20K: lru 17.5%, ttl 17.7%, distaware 28.5%, fadistaware 45.1%, oracle 47.2%. Unbounded cache 47.5%
+(the trace characterization, `analysis/agentfork_characterize.py`, gives the same 47.5%).
+
+| id | hypothesis (pass rule) | prediction | reasoning |
+|---|---|---|---|
+| H19 | 20K: fadistaware beats LRU by >= 20 points (CI excludes 0) | PASS | simulator: +27.6 points |
+| H20 | fadistaware beats LFU by >= 5 points at 10K or at 20K (CI excludes 0) | FAIL | the replication of H11 on a second workload; LFU was as good as ours on E1 |
+| H21 | 20K: real TTL exceeds the simulator's TTL by > 5 points | PASS | E1's TTL gap (+13.5) was unexplained; if it is systematic it comes from SGLang's node-level TTL, not the trace |
+| H22 | uncapped radix within 2 points of the simulator's unbounded cache (47.5%) | PASS | E1: 36.7 real vs 36.9 oracle at 40 GB |
+
+What we learn: H15/H18 decide whether the simulator can stand in for GPU runs at other pool sizes,
+which the paper's pool-size figure needs. H17 and H20 decide the paper's claim about LFU: if both
+fail, the honest statement is "fork-aware retention matches the best built-in policy and explains
+why it works", not "beats SOTA".
+
+## Phase 2. AgentFork-Trace (CPU, `slurm/agentfork_trace.sbatch`)
+
+See `docs/AGENTFORK_TRACE.md`. The characterization is descriptive (no pass rules). Release copies
+are written only to the private repo, and nothing is published before the PI approves.

@@ -1,0 +1,386 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+
+\newtheorem{proposition}{Proposition}
+\newcommand{\ours}{fork-aware}
+
+\title{Keep, Compress, or Evict:\\Fork-Aware KV-Cache Management for Multi-Agent LLM Serving}
+\author{Soorya Narayanan V\\University of Southern California}
+\date{December 2026\\{\small Preprint. Code: \url{https://github.com/Soorya2201/Fork-aware-KV-cache-manager-for-agent-swarms}}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+In multi-agent LLM applications, agents take turns, so the agent that has been idle longest is
+usually the next to speak. That is the worst case for least-recently-used (LRU) eviction, the
+default in serving engines: under memory pressure it discards exactly the KV cache that is about to
+be reused. Each agent's next prompt also \emph{forks} off its old context, reusing a prefix and not
+the rest. We cast the keep-or-evict decision for an idle agent as ski rental, with the rent set by
+the KV pool and the purchase price by a measured prefill curve. From that cost model we derive a
+distribution-aware threshold, a fork-aware rule that keeps only the prefix the next call will
+reuse, and a budget mode that approximates Belady's rule for a fixed pool. We implement these
+policies as SGLang eviction plugins and evaluate them in a pre-registered campaign on an NVIDIA
+A40. A recorded 13-agent workload (1{,}190 calls, 2.56M prompt tokens) is replayed with the KV pool
+capped at 20K tokens. Fork-aware retention serves 33.4\%\,$\pm$\,0.8\% of prompt tokens from cache
+against 7.9\% for SGLang's LRU (4.2$\times$) and cuts median time-to-first-token from 317 to
+251\,ms. It does not beat SGLang's LFU policy (34.5\%\,$\pm$\,0.1\%). That comparison was our
+pre-registered main hypothesis, and it failed. An event-driven simulator predicts the GPU result
+within 2.8 points for five of six policies. We also build low-bit (INT8/INT4) shared-prefix decode
+attention in Triton. It cuts prefix bytes to 0.52$\times$/0.30$\times$ of FP16 and keeps answers
+within the noise floor at INT8. It is slower than FlashInfer's cascade kernel on A100 and A40,
+because dequantization, not memory traffic, sets its speed.
+\end{abstract}
+
+\section{Introduction}
+
+LLM applications increasingly run several agents on one conversation: a planner and workers, a
+debate, or a negotiation in which stakeholder agents speak in turn. To the serving engine, every
+agent is a stream of calls whose prompts share long prefixes with that agent's earlier calls.
+Between calls the agent is idle, waiting for the other agents or for a tool. Its KV cache then
+either occupies GPU memory that running requests could use, or it is evicted and must be
+recomputed when the agent returns.
+
+Serving engines decide this with generic cache policies. SGLang's radix cache~\citep{zheng2024sglang}
+evicts least-recently-used tree nodes by default. In a turn-based application this is
+pathological: when $n$ agents take turns and the pool holds fewer than $n$ contexts, LRU always
+evicts the agent that has waited longest, which is the agent that speaks next. Under memory
+pressure the hit rate can fall to almost zero, even though every future call is predictable.
+
+This paper asks how an engine should treat an idle agent's KV cache: keep it, compress it, or evict
+it. We make four contributions.
+\begin{enumerate}
+  \item \textbf{A cost model} (\S\ref{sec:model}). The keep-or-evict decision is ski
+  rental~\citep{karlin1994competitive}: rent is the memory an idle context holds, and the purchase
+  price is the measured prefill cost of rebuilding it. Fitting the threshold to the measured
+  idle-gap distribution gives the expected-cost optimum. The fork structure of agent prompts turns
+  ``how much to keep'' into a newsvendor problem.
+  \item \textbf{Policies inside a production engine} (\S\ref{sec:system}). Distribution-aware,
+  fork-aware and ski-rental eviction run as SGLang plugins, without forking SGLang, alongside a
+  reimplementation of a Continuum-style TTL~\citep{li2025continuum}.
+  \item \textbf{A pre-registered evaluation} (\S\ref{sec:eval}). Every hypothesis and its pass rule
+  was committed before the jobs ran. Each replay runs alone on its own server, and the server's
+  counters must confirm it. We report the failed hypotheses alongside the passed ones, including
+  the main one.
+  \item \textbf{Low-bit shared-prefix attention} (\S\ref{sec:kernels}). Triton cascade attention
+  stores the shared prefix in INT8 or INT4. We benchmark it against FlashInfer~\citep{ye2025flashinfer}
+  on three GPU types, check answer quality inside SGLang, and profile it.
+\end{enumerate}
+
+The results are mixed, and we report them as such. Fork-aware retention recovers most of the gap
+between LRU and an uncapped cache (7.9\% to 33.4\%, against a 36.7\% ceiling). LFU recovers it too,
+and our policy does not beat LFU. The low-bit kernel saves memory but not time on the A100 and the
+A40.
+
+\section{Workload}
+\label{sec:workload}
+
+The workload is a multi-agent negotiation system with 13 stakeholder agents that speak in rounds.
+It is used with real stakeholders, so the traces are not public (\S\ref{sec:data}). A logger
+records each LLM call: token counts, the parent call, the fork tree, timing, and 64-bit truncated
+SHA-256 hashes of 16-token blocks. It never records prompt or output text. Prefix reuse is measured
+from the hashes alone.
+
+We use two traces of Qwen2.5-7B-Instruct. The \emph{V100 trace} has 2 sessions of 46 rounds
+(1{,}190 calls, 2.56M prompt tokens). The \emph{7B trace} has 20 sessions of 6 rounds (1{,}560
+calls, 2.90M prompt tokens). Table~\ref{tab:trace} characterizes them. Three properties drive
+everything that follows:
+\begin{itemize}
+  \item \textbf{Reuse is per agent.} A call reuses 39--45\% of its own previous context on average.
+  Within a session almost no prompt tokens are servable from \emph{another} agent's cache, because
+  each prompt starts with that agent's own system prompt.
+  \item \textbf{Idle gaps are nearly deterministic.} The coefficient of variation of the same-agent
+  gap is 0.06--0.07: a gap is ``one round of the other agents''.
+  \item \textbf{Prompts fork.} The application rebuilds a windowed history every turn, so the next
+  prompt shares a prefix of the old context and then diverges.
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\small
+\caption{Trace characterization (\texttt{analysis/agentfork\_characterize.py}). ``Unbounded cache''
+is the share of prompt tokens a cache that never evicts would serve.}
+\label{tab:trace}
+\resizebox{\linewidth}{!}{\begin{tabular}{lrr}
+\toprule
+ & V100 trace & 7B trace \\
+\midrule
+calls / sessions / rounds per session & 1{,}190 / 2 / 46 & 1{,}560 / 20 / 6 \\
+prompt tokens, P10 / P50 / P90 & 1{,}400 / 2{,}106 / 2{,}826 & 906 / 1{,}800 / 2{,}713 \\
+mean share of prompt reused from the agent's previous call & 38.8\% & 44.7\% \\
+unbounded per-session cache & 36.2\% & 38.5\% \\
+\quad of which from another agent's KV & 0.0\% & 0.1\% \\
+unbounded cache shared across sessions & 37.1\% & 47.5\% \\
+same-agent idle gap, P10 / P50 / P90 (s) & 51 / 56 / 59 & 20.7 / 23.5 / 25.3 \\
+idle-gap coefficient of variation & 0.06 & 0.07 \\
+peak KV if every idle agent keeps its context (GB) & 1.67 & 1.63 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{Cost model}
+\label{sec:model}
+
+An agent finishes a call holding $L$ tokens of KV, then is idle for an unknown time $T$. Keeping
+costs rent $r = c_{\text{mem}} L$ per second, where $c_{\text{mem}} = 1/N_{\text{pool}}$ GPU-seconds
+per token-second: holding the whole pool for one second costs one GPU-second. Evicting costs a
+one-time recompute $B = bL + cL^2$ when the agent returns. Here $R(L) = a + bL + cL^2$ is the
+measured prefill curve, and the per-call overhead $a$ is paid either way. On the A40 with Qwen2.5-7B,
+$R(L) = 0.043 + 1.18\times10^{-4}L + 2.13\times10^{-9}L^2$ seconds. A threshold policy keeps the
+context for $\theta$ seconds and then evicts. On gap $T$ it costs
+\begin{equation}
+C(\theta, T) = r\min(T,\theta) + B\,\mathbf{1}[T > \theta],
+\end{equation}
+and the offline optimum pays $\min(rT, B)$. The break-even time is $\tau = B/r$.
+
+\begin{proposition}[ski rental~\citep{karlin1994competitive}]
+$\theta = \tau$ is 2-competitive, and no deterministic threshold is better: the worst-case ratio
+of threshold $\theta$ is $1 + \max(\tau/\theta, \theta/\tau)$. Drawing $\theta = \tau X$ with
+density $e^x/(e-1)$ on $[0,1]$ is $e/(e-1)$-competitive.
+\end{proposition}
+
+\paragraph{Distribution-aware threshold.} Worst-case bounds ignore the measured gap distribution
+$F$. For known $F$, $J(\theta) = r\int_0^\theta (1-F(t))\,dt + B(1-F(\theta))$ and
+$J'(\theta) = (1-F(\theta))(r - B\,h(\theta))$, where $h$ is the hazard rate. With a decreasing
+hazard (heavy tails) the optimum is interior, at $h(\theta^*) = 1/\tau$. With an increasing hazard,
+as in turn-based agents, the stationary point is a maximum. The optimum is then an endpoint: keep
+if $\mathbb{E}[T] < \tau$, otherwise evict at once. Over the observed gaps the empirical optimum lies
+in $\{0, t_1, \ldots, t_n\}$, and one pass over the sorted gaps finds it. We fit $F$ per agent,
+leaving out the session being decided. A clamp $\theta \in [\tau/(\alpha-1), (\alpha-1)\tau]$
+bounds the worst case by $\alpha$ if the fit is wrong, which is the consistency--robustness
+trade-off of learning-augmented ski rental~\citep{purohit2018improving}.
+
+\paragraph{Fork-aware retention.} Only the blocks before the fork point $K \le L$ of the next
+prompt can hit. Keeping $k$ tokens costs, in expectation over $K^*$,
+\begin{equation}
+F(k) = c_{\text{mem}}\,k\,\mathbb{E}[T] + \mathbb{E}\big[R(k \to K^*)\,\mathbf{1}[K^* > k]\big],
+\end{equation}
+where $R(k\to K') = b(K'-k) + c(K'^2-k^2)$. This is a newsvendor problem. The first term is linear
+and the second decreasing and convex, so the minimum lies at $0$, at $L$, or at an observed fork
+point. It is fitted per (agent, round) on the other sessions. The tail beyond $k$ is released
+immediately, and the threshold rule then applies to the kept prefix.
+
+\paragraph{Budget mode.} With a fixed pool, unused memory is simply idle, and pricing it answers
+the wrong question. In budget mode each idle agent is pinned until a safe bound on its predicted
+return: 1.2 times the largest gap seen for that agent in other sessions. Only blocks the next call
+might reuse are kept. When the pool is full, the agent predicted to return last is unpinned. In a
+turn-based application the return order is nearly deterministic, so this approximates Belady's
+rule per agent.
+
+\section{System}
+\label{sec:system}
+
+\paragraph{Simulator.} A Rust event-driven simulator models a radix-tree prefix cache over a trace
+with 14 policies, including LRU, TTL variants, ski rental (deterministic and randomized), a
+Continuum-style TTL with cost gate, distribution-aware and fork-aware policies, and a Belady oracle.
+Seven known-answer tests check it, among them the two competitive ratios and LRU's thrashing on
+round-robin. The simulator also emits the replay schedule (session start offsets at concurrency 2).
+
+\paragraph{SGLang integration.} SGLang 0.5.10.post1 exposes a radix eviction-policy hook. We load
+\texttt{skirental}, \texttt{distaware}, \texttt{fadistaware}, \texttt{continuum} and \texttt{ttl}
+strategies as plugins, configured by thresholds that are fitted offline from the trace and the
+prefill curve. SGLang's radix tree carries no agent ids. The in-engine policies therefore act on
+tree nodes, with one fitted threshold for all contexts where the simulator tracks each agent. The
+\texttt{ttl} strategy pins every node for 1.25 times the mean idle gap (69\,s on the V100 trace);
+\texttt{continuum} adds the cost gate.
+
+\paragraph{Replay.} \texttt{bench/replay.py} rebuilds each prompt from its block hashes. Each hash
+maps deterministically to token ids, so prefix sharing is reproduced exactly. It issues the calls
+on the recorded schedule against a live server and records time-to-first-token (TTFT) and the
+server's cached-token count for each call.
+
+\section{Evaluation of eviction policies}
+\label{sec:eval}
+
+\paragraph{Setup.} Qwen2.5-7B-Instruct (bf16) on one NVIDIA A40 per replay, SGLang 0.5.10.post1,
+PyTorch 2.9.1. The KV pool is capped at 20{,}000 tokens (about 1.07\,GB at 57{,}344 bytes per
+token), and the V100 trace is replayed on its original schedule. Each of 10 configurations runs 3
+times, one replay per SLURM job on its own server and port.
+
+\paragraph{Protocol.} Each hypothesis, its prediction and its pass rule were committed before
+submission. A replay counts only if every call was answered (V1) and the server's own Prometheus
+request and prompt-token counters moved by exactly what this replay sent, within 1\% (V2). Three
+baselines ran first, and a CPU job checked V1/V2 before any policy job started. ``A beats B''
+requires the 95\% Welch interval of $A-B$ to exclude 0 and the stated margin to hold on the means.
+An earlier, non-isolated version of this experiment had replays sharing servers, which counted
+2{,}380--2{,}439 requests for a 1{,}190-call replay. We retracted it (it had reported 44.2\% vs
+18.4\%), and this protocol is the result. All 30 of 30 replays in the campaign reported here passed
+V1 and V2.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Eviction policies on SGLang, A40, Qwen2.5-7B, pool capped at 20K tokens. Mean
+$\pm$ 95\% CI half-width over 3 isolated replays. The simulator column uses the same pool (10 seeds).}
+\label{tab:e1}
+\resizebox{\linewidth}{!}{\begin{tabular}{lrrrr}
+\toprule
+Policy & Cached & Simulator & TTFT p50 (ms) & TTFT p90 (ms) \\
+\midrule
+No prefix cache & 0.0\% & & 338 $\pm$ 4 & 438 $\pm$ 6 \\
+Radix cache, uncapped pool (ceiling) & 36.7\% & 36.9\% (Belady) & 250 $\pm$ 4 & 324 $\pm$ 5 \\
+\midrule
+SGLang LRU (default) & 7.9\% & 7.1\% & 317 $\pm$ 2 & 412 $\pm$ 3 \\
+SGLang SLRU & 8.2\% $\pm$ 0.2 & & 314 $\pm$ 8 & 409 $\pm$ 13 \\
+Ski rental, break-even threshold & 8.0\% $\pm$ 0.1 & 7.1\% & 315 $\pm$ 8 & 411 $\pm$ 11 \\
+Continuum-style TTL with cost gate & 7.9\% & 7.1\% & 313 $\pm$ 4 & 408 $\pm$ 5 \\
+TTL pinning, 69\,s, no cost gate & 20.7\% $\pm$ 0.1 & 7.2\% & 287 $\pm$ 6 & 410 $\pm$ 7 \\
+SGLang LFU & \textbf{34.5\%} $\pm$ 0.1 & & \textbf{249} $\pm$ 6 & \textbf{343} $\pm$ 8 \\
+\midrule
+Ours: distribution-aware pinning & 21.6\% $\pm$ 0.9 & 21.1\% & 284 $\pm$ 5 & 405 $\pm$ 8 \\
+Ours: fork-aware & 33.4\% $\pm$ 0.8 & 30.6\% & 251 $\pm$ 4 & 345 $\pm$ 6 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/headline.png}
+\caption{(a) Simulator, 20 replay seeds. (b) The same policies inside SGLang: mean of 3 isolated
+replays with 95\% t-intervals. The dashed line is the uncapped-pool ceiling (36.7\%).}
+\label{fig:headline}
+\end{figure}
+
+\paragraph{Results.} Table~\ref{tab:e1} and Figure~\ref{fig:headline} give the results.
+\begin{itemize}
+\item \textbf{Recency-based policies collapse.} LRU, SLRU, ski rental and the Continuum-style TTL
+retain 7.9--8.2\% of prompt tokens, less than a quarter of the uncapped ceiling. Ski rental matches
+LRU (H5), as the model predicts. When memory has a price, the break-even time on this workload is
+shorter than the gap, so the optimal decision is to evict.
+\item \textbf{Distribution-aware pinning} beats LRU by 13.7 points [12.8, 14.5] (H6).
+\item \textbf{Fork-aware retention} adds 11.9 points [11.1, 12.6] on top (H12), reaching 33.4\%,
+within 3.3 points of the ceiling. It cuts median TTFT from 317 to 251\,ms, matching the uncapped
+cache (250\,ms).
+\item \textbf{LFU matches or exceeds it.} LFU reaches 34.5\%: fork-aware minus LFU is $-1.0$ points
+[$-1.8$, $-0.3$]. H11 (``our best policy beats the best baseline by $\ge$ 5 points'') fails, and so
+does its TTFT companion H11b ($-2$\,ms [$-6$, $+3$]). A plausible explanation, not yet tested, is that on
+this workload the blocks an agent reuses are also the most frequently hit ones, so frequency is
+a good proxy for the predicted return.
+\end{itemize}
+
+\paragraph{Simulator fidelity.} For the five policies both implement, other than plain TTL, the
+simulator lands within 2.8 points of the 3-replay GPU mean. The Belady oracle (36.9\%) agrees with
+the uncapped cache (36.7\%). Plain TTL pinning is the exception: 7.2\% predicted against 20.7\%
+measured. Both use the same single TTL, and we have not yet explained the gap.
+
+\paragraph{Energy.} Each replay used 1.02--1.09\,MJ (397--427\,J per 1K prompt tokens). The GPU was
+99--100\% busy throughout every replay, so energy follows wall time and does not separate the
+policies at this load.
+
+\section{Low-bit shared-prefix attention}
+\label{sec:kernels}
+
+When $F$ agents fork from a $P$-token prefix, decode attention can read the prefix once per fork
+group and merge each fork's private suffix by log-sum-exp (cascade attention). We implement
+prefix, suffix and merge kernels in Triton with the prefix stored in FP16, INT8 or INT4. Keys use
+per-channel scales in the style of KIVI~\citep{liu2024kivi}, and values use per-token groups. We
+use Qwen2.5-7B's attention shape (28 query heads, 4 KV heads, head dim 128) and 7 shapes from
+1$\times$4 forks at $P$\,=\,4K to 1$\times$64 forks at $P$\,=\,32K. Timings are kernel-only, with
+L2 flushed between calls.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Geometric-mean speedup over FlashInfer cascade FP16 across 7 shapes (higher is better).
+Brackets count shapes where the method is at least as fast.}
+\label{tab:kernels}
+\begin{tabular}{lrrrrr}
+\toprule
+GPU & FI decode FP16 & FI cascade FP8 & Ours FP16 & Ours INT8 & Ours INT4 \\
+\midrule
+A100 80GB PCIe & 0.60 [2/7] & 0.74 [0/7] & 0.80 [2/7] & 0.53 [0/7] & 0.38 [0/7] \\
+A40 & 0.60 [1/7] & 0.96 [3/7] & 0.91 [3/7] & 0.73 [1/7] & 0.55 [0/7] \\
+L40S & 0.84 [4/7] & 1.15 [6/7] & 0.91 [3/7] & 0.95 [3/7] & 0.86 [2/7] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Speed.} Table~\ref{tab:kernels} gives the speedups. INT8 and INT4 cut prefix bytes to
+0.523$\times$ and 0.297$\times$ of FP16, but the kernels are slower than FlashInfer cascade on A100
+and A40. On the L40S, INT8 matches or beats it on 3 of 7 shapes. At 16 fork groups of 4 forks over
+an 8K prefix, INT4 is the fastest method measured (0.254\,ms against 0.355\,ms for FlashInfer FP8
+and 0.513\,ms for FP16). A roofline model is within 1.86$\times$ (A40) and 1.75$\times$ (L40S) of
+measured times, and off by 2.31$\times$ on the A100.
+
+\paragraph{Where the time goes.} On the A100 (1 group, 32 forks, 16K prefix), the prefix kernel
+takes 64\%, 79\% and 86\% of kernel time at FP16, INT8 and INT4. It reads 2--3.4$\times$ fewer bytes
+and still takes 2.1--3.5$\times$ longer, so dequantization, not DRAM traffic, is the bottleneck.
+
+\paragraph{Answers.} Inside SGLang on an A100, we ran 64 prompts, each with a short and a long answer
+style, under greedy decoding. 97\% of decode requests went through a fork group. Two identical runs
+of the stock backend agree on 97.7\% of outputs (the noise floor). Our backend gives 97.7\% (FP16),
+96.9\% (INT8) and 93.0\% (INT4) identical outputs, and task accuracy is unchanged at 96.9\%. On long
+answers alone, INT8 gives 93.8\% and INT4 85.9\%, against a floor of 95.3\%. INT4 changes answers
+beyond the noise floor.
+
+\paragraph{End to end.} In SGLang decode (4 fork groups, $\sim$6K shared tokens each), attention is
+49\% of the stock Triton step, so a faster shared-prefix path has room to matter. Our prototype
+backend issues 1{,}304 launches per step against 340 for stock Triton, from a per-group Python loop.
+It reaches 0.52--0.68$\times$ of stock decode throughput at 16--32 forks. Two fixes follow from the
+profile: a single launch for all groups, and dequantizing each prefix tile once rather than once
+per query block.
+
+\section{Limitations}
+
+\begin{itemize}
+\item \textbf{No improvement over the strongest baseline.} Fork-aware retention matches LFU but
+does not beat it. We have not yet characterized workloads where they diverge, such as agents with
+uneven speaking frequency.
+\item \textbf{One workload, one pool size, one model on the GPU.} The GPU numbers come from one
+turn-based application without tool calls, at one pool size. A follow-up campaign is
+pre-registered (pool sizes of 10K and 40K tokens, and the second trace), with simulator
+predictions written down before it runs.
+\item \textbf{Agent identity is invisible to the engine.} SGLang policies act on radix nodes, and
+the per-agent policies in the simulator are approximated with one threshold.
+\item \textbf{The kernels are a prototype.} The SGLang backend keeps the FP16 prefix alongside the
+quantized copy, so its memory savings are kernel-level only. It also requires disabling CUDA graphs.
+\item \textbf{No hardware counters.} Nsight Compute counter access is disabled on the cluster, so
+our DRAM-traffic statements rest on the roofline model.
+\end{itemize}
+
+\section{Related work}
+
+InferCept~\citep{abhyankar2024infercept} chooses to preserve, swap or discard KV during tool-call
+pauses. Continuum~\citep{li2025continuum} assigns KV time-to-live for multi-turn agents, and our
+\texttt{continuum} policy reimplements that idea rather than using the authors' code.
+KVFlow~\citep{pan2025kvflow} evicts by steps-to-execution in agent workflows and prefetches. SGLang's
+RadixAttention~\citep{zheng2024sglang} introduced prefix sharing through a radix tree, and
+FlashInfer~\citep{ye2025flashinfer} provides cascade attention for shared prefixes.
+KIVI~\citep{liu2024kivi} quantizes keys per channel and values per token. Our threshold analysis
+builds on ski rental~\citep{karlin1994competitive} and its learning-augmented
+variants~\citep{purohit2018improving}.
+
+\section{Data and code availability}
+\label{sec:data}
+
+Code, the simulator, SGLang plugins, kernels, SLURM jobs and the pre-registered hypotheses are
+public. A synthetic trace in the same format lets the simulator pipeline run without the private
+data. The recorded traces come from a system used with real stakeholders. They will be released as
+an anonymized dataset (re-keyed hashes, renumbered sessions, relative times) only with the approval
+of the system's principal investigator. The experiments used 56.8 GPU-hours on the USC CARC
+cluster: 53.8 on A40, 2.8 on A100 and 0.3 on L40S.
+
+\section{Conclusion}
+
+Turn-based multi-agent workloads defeat recency-based KV eviction. On a 20K-token pool, LRU keeps
+7.9\% of prompt tokens where an uncapped cache keeps 36.7\%. Treating each idle agent as a
+ski-rental problem, and keeping only the prefix its next call will reuse, recovers most of that gap
+inside a production engine and brings TTFT down to the uncapped level. LFU does the same, which suggests
+that on this workload frequency already encodes the return order. The remaining questions are
+which workloads separate predictive from frequency-based retention, and whether low-bit prefix
+attention can pay for its dequantization.
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\end{document}

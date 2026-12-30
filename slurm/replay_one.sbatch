@@ -24,7 +24,7 @@ source slurm/lib.sh
 TRACE=${TRACE:-$PRIVATE/trace/carc_v100_trace.jsonl}
 SCHEDULE=${SCHEDULE:-$PRIVATE/results/schedule_carc_v100.json}
 TIME_SCALE=${TIME_SCALE:-1}
-OUT=results/campaign; mkdir -p "$OUT"
+OUT=${OUT:-results/campaign}; mkdir -p "$OUT"
 TAG="${POLICY}_r${REP}_${SLURM_JOB_ID}"
 CURVE=${CURVE:-$(ls -t results/prefill/*_qwen7b_curve.json 2>/dev/null | head -1 || true)}
 CURVE=${CURVE:-$PRIVATE/results/prefill/v100_qwen7b_from_log_curve.json}

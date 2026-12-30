@@ -75,10 +75,10 @@ def check(path):
     return (not why), "; ".join(why) or "ok", d["summary"]
 
 
-def collect(R):
+def collect(R, sub="campaign"):
     runs = defaultdict(list)       # policy -> [(rep, job, summary)]
     rows = []
-    for p in sorted(glob.glob(f"{R}/campaign/*_r*_*.json")):
+    for p in sorted(glob.glob(f"{R}/{sub}/*_r*_*.json")):
         m = re.match(r"(\w+?)_r(\d+)_(\d+)\.json$", os.path.basename(p))
         if not m:
             continue
@@ -92,7 +92,7 @@ def collect(R):
         rows.append((m.group(1), int(m.group(2)), m.group(3), valid, why, s))
         if valid:
             runs[m.group(1)].append(s)
-    for p in sorted(glob.glob(f"{R}/campaign/*_r*_*.json.invalid")):
+    for p in sorted(glob.glob(f"{R}/{sub}/*_r*_*.json.invalid")):
         m = re.match(r"(\w+?)_r(\d+)_(\d+)\.json\.invalid$", os.path.basename(p))
         if m:
             rows.append((m.group(1), int(m.group(2)), m.group(3), False, "server died or was not this job's", None))

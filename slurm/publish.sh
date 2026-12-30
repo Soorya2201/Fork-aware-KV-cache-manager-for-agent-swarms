@@ -14,6 +14,11 @@ mkdir -p "$DEST/logs"
 # E1 campaign (one replay per job, repeats): validity checks + hypotheses -> results/campaign/report.md
 "$PROJ/.venv/bin/python" analysis/campaign_report.py --results results \
   > "logs/campaign_report_$STAMP.out" 2>&1 || echo "campaign report failed, see logs/campaign_report_$STAMP.out"
+# E7/E8 follow-up campaign (slurm/campaign_followup.sh) -> results/followup/report.md
+[ -d results/followup ] && { "$PROJ/.venv/bin/python" analysis/followup_report.py --results results \
+  > "logs/followup_report_$STAMP.out" 2>&1 || echo "follow-up report failed, see logs/followup_report_$STAMP.out"; }
+# GPU-hours from SLURM accounting -> results/gpu_hours.md
+bash slurm/gpu_hours.sh > "logs/gpu_hours_$STAMP.out" 2>&1 || echo "gpu-hours failed, see logs/gpu_hours_$STAMP.out"
 # E6: Nsight Compute / torch.profiler / serving profiles + GPU telemetry -> results/profile/report.md
 "$PROJ/.venv/bin/python" analysis/profile_report.py --results results \
   > "logs/profile_report_$STAMP.out" 2>&1 || echo "profile report failed, see logs/profile_report_$STAMP.out"

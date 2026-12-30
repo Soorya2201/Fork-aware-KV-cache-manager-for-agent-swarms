@@ -191,6 +191,27 @@ byte checks (P1-P3) have no data.
 Qwen2.5's keys carry a large per-channel offset. Plain FP8 breaks answers; FP8 is usable once the
 offset is removed.
 
+### Compute used
+
+All GPU work ran on USC CARC (Discovery cluster), one GPU per job. Totals count every job that
+started, including failed and cancelled ones. They come from the SLURM accounting lines each
+publish job saves; `analysis/gpu_hours.py` computes them and `slurm/gpu_hours.sh` recomputes them
+from `sacct`.
+
+| Experiment | Jobs | GPU-hours |
+|---|---:|---:|
+| E1 eviction campaign (10 policies x 3 repeats, one replay per job) | 30 | 36.0 |
+| Earlier replays, before the one-replay-per-job design (superseded, see [protocol](#experimental-protocol)) | 11 | 16.7 |
+| E3 7B agent traces | 5 | 2.3 |
+| Prefill curve and server probes | 7 | 1.0 |
+| E2 low-bit shared-prefix attention (kernels, benchmark, answers) | 7 | 0.6 |
+| E6 profiling (A100, A40, L40S, serving) | 4 | 0.3 |
+| **Total** | **64** | **56.8** |
+
+By GPU: 53.8 A40-hours, 2.8 A100-hours, 0.3 L40S-hours. The results on this page used about 40 of
+them; about 30% went to the superseded runs. Recording the V100 trace predates these logs and is not
+counted.
+
 ## Method
 
 An idle agent holding `L` tokens of KV can keep them, paying memory "rent" for every second it
@@ -290,6 +311,15 @@ bash slurm/campaign.sh                        # E1 stage 0 → gate → stage 1,
 The campaign submits about 40 jobs and needs about 37 A40-hours plus a few A100/L40S hours. Details:
 [docs/CARC_RUNBOOK.md](docs/CARC_RUNBOOK.md).
 
+The follow-up campaign tests the two main limitations below: one pool size and one workload.
+It is pre-registered in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) (E7, E8; hypotheses H15-H23,
+with simulator predictions written down before any job ran):
+
+```bash
+DRY=1 bash slurm/campaign_followup.sh         # E7: V100 trace at 10K and 40K tokens (30 jobs, ~36 A40-h)
+bash slurm/campaign_followup.sh               # E8: 7B trace at 10K, 20K, uncapped (33 jobs, ~17 A40-h)
+```
+
 ## Limitations
 
 - **No improvement over the strongest baseline.** Fork-aware retention matches LFU but does not
@@ -317,6 +347,10 @@ traces and per-call results are kept out of this repository until the system's p
 investigator approves an anonymized release. This page shows only aggregate numbers. The logger
 never records prompt or output text, only token counts, timing, and truncated SHA-256 hashes of
 token blocks. `analysis/readme_figure.py` draws the figure from the private aggregate files.
+
+Phase 2 prepares the traces for release as **AgentFork-Trace**: hash re-keying, renumbering and a
+characterization that must be identical on the raw trace and the release copy. See
+[docs/AGENTFORK_TRACE.md](docs/AGENTFORK_TRACE.md). Release copies stay private until the PI approves.
 
 ## Related work
 
