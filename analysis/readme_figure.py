@@ -2,7 +2,9 @@
 
 Both panels use only aggregate numbers. The inputs live in the private data repository:
     python analysis/readme_figure.py --sim private/results/sim/carc_v100.jsonl \
-        --gpu private/carc_runs/20261213_0145/results --out docs/figures/headline.png
+        --gpu private/carc_runs/20261229_0847/results --out docs/figures/headline.png
+Panel (b) reads the E1 campaign replays (results/campaign/<policy>_r<rep>_<job>.json) and plots
+the mean and 95% CI over repeats.
 """
 import argparse
 import glob
@@ -26,15 +28,33 @@ SIM = [  # policy, label, color, style
     ("fa_dist_aware_agent", "Ours: fork-aware", AQUA, "-"),
     ("oracle", "Belady oracle", INK, "--"),
 ]
-GPU = [  # file glob, label, bar color
-    ("replay_radix_cap_*.json", "LRU (SGLang default)", GRAY),
-    ("policy_slru_*.json", "SLRU (SGLang)", GRAY),
-    ("policy_continuum_*.json", "Continuum-style TTL", GRAY),
-    ("policy_ttl_*.json", "TTL 69 s", GRAY),
-    ("policy_lfu_*.json", "LFU (SGLang)", GRAY),
-    ("policy_fadistaware_*.json", "Ours: fork-aware", AQUA),
-    ("policy_distaware_*.json", "Ours: distribution-aware", BLUE),
+GPU = [  # campaign policy, label, bar color
+    ("lru", "LRU (SGLang default)", GRAY),
+    ("skirental", "Ski rental, break-even", GRAY),
+    ("slru", "SLRU (SGLang)", GRAY),
+    ("continuum", "Continuum-style TTL", GRAY),
+    ("ttl", "TTL 69 s", GRAY),
+    ("distaware", "Ours: distribution-aware", BLUE),
+    ("fadistaware", "Ours: fork-aware", AQUA),
+    ("lfu", "LFU (SGLang)", GRAY),
 ]
+T95 = {2: 12.706, 3: 4.303, 4: 3.182, 5: 2.776}
+
+
+def campaign(folder, policy):
+    """Summaries of every replay of one policy in the E1 campaign."""
+    out = []
+    for f in sorted(glob.glob(os.path.join(folder, "campaign", f"{policy}_r*_*.json"))):
+        d = json.load(open(f))
+        if isinstance(d, dict) and "summary" in d:
+            out.append(d["summary"])
+    return out
+
+
+def mean_ci(v):
+    if len(v) < 2:
+        return st.mean(v), 0.0
+    return st.mean(v), T95.get(len(v), 1.96) * st.stdev(v) / math.sqrt(len(v))
 
 
 def style(ax):
@@ -58,7 +78,7 @@ def main():
     rows = [r for r in rows if r["mode"] == "budget"]
     pools = sorted({round(r["pool_gb"], 2) for r in rows})
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.5, 4.2), gridspec_kw={"width_ratios": [1, 1.05]})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 4.6), gridspec_kw={"width_ratios": [1, 1.05]})
     fig.patch.set_facecolor("white")
     for pol, label, color, ls in SIM:
         m, ci = [], []
@@ -79,24 +99,35 @@ def main():
     ax1.legend(frameon=False, fontsize=8.5, loc="lower right")
     style(ax1)
 
-    labels, vals, colors, p50 = [], [], [], []
-    for pat, label, color in GPU:
-        f = sorted(glob.glob(os.path.join(a.gpu, pat)))
-        if not f:
+    labels, vals, errs, colors, p50, n = [], [], [], [], [], []
+    for pol, label, color in GPU:
+        runs = campaign(a.gpu, pol)
+        if not runs:
             continue
-        s = json.load(open(f[-1]))["summary"]
+        m, ci = mean_ci([100 * r["cached_token_frac"] for r in runs])
         labels.append(label)
-        vals.append(100 * s["cached_token_frac"])
-        p50.append(s["ttft_p50_s"])
+        vals.append(m)
+        errs.append(ci)
+        p50.append(st.mean(r["ttft_p50_s"] for r in runs))
         colors.append(color)
+        n.append(len(runs))
+    radix = campaign(a.gpu, "radix")
     y = range(len(labels))
-    ax2.barh(y, vals, color=colors, height=0.62, edgecolor="white", linewidth=2)
-    for i, (v, t) in enumerate(zip(vals, p50)):
-        ax2.text(v + 0.8, i, f"{v:.1f}%   TTFT p50 {t * 1000:.0f} ms", va="center", fontsize=8.5, color=INK)
+    ax2.barh(y, vals, xerr=errs, color=colors, height=0.62, edgecolor="white", linewidth=2,
+             error_kw={"ecolor": INK, "capsize": 3, "lw": 1})
+    col = max(max(v + e for v, e in zip(vals, errs)), 100 * st.mean(x["cached_token_frac"] for x in radix) if radix else 0) + 2
+    for i, (v, e, t) in enumerate(zip(vals, errs, p50)):   # one text column right of every bar and the reference line
+        ax2.text(col, i, f"{v:.1f} ± {e:.1f}%   TTFT p50 {t * 1000:.0f} ms", va="center", fontsize=8.5, color=INK)
+    if radix:
+        r = 100 * st.mean(x["cached_token_frac"] for x in radix)
+        ax2.axvline(r, color=INK, ls="--", lw=1.2)
+        ax2.text(r, len(labels) - 0.45, f"uncapped pool {r:.1f}% ", fontsize=8, color=MUTED, va="bottom", ha="right")
     ax2.set_yticks(list(y), labels, fontsize=9)
-    ax2.set_xlim(0, max(vals) * 1.6)
+    ax2.set_xlim(0, col + 26)
+    ax2.set_ylim(-0.6, len(labels) + 0.1)
     ax2.set_xlabel("Prompt tokens served from cache (%)", color=MUTED)
-    ax2.set_title("(b) Real SGLang, A40, Qwen2.5-7B, 20K-token pool (1 replay)",
+    reps = f"{min(n)} replays" if min(n) == max(n) else f"{min(n)}-{max(n)} replays"
+    ax2.set_title(f"(b) SGLang on A40, Qwen2.5-7B, 20K-token pool: mean, 95% CI, {reps}",
                   fontsize=10, color=INK, loc="left")
     style(ax2)
     ax2.grid(axis="y", visible=False)
