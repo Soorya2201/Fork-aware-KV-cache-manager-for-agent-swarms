@@ -194,9 +194,8 @@ offset is removed.
 ### Compute used
 
 All GPU work ran on USC CARC (Discovery cluster), one GPU per job. Totals count every job that
-started, including failed and cancelled ones. They come from the SLURM accounting lines each
-publish job saves; `analysis/gpu_hours.py` computes them and `slurm/gpu_hours.sh` recomputes them
-from `sacct`.
+started, including failed and cancelled ones. They come from the cluster's SLURM accounting
+(`sacct`, pulled 2026-12-30 by `slurm/gpu_hours.sh`, which runs `analysis/gpu_hours.py`).
 
 | Experiment | Jobs | GPU-hours |
 |---|---:|---:|
@@ -206,9 +205,11 @@ from `sacct`.
 | Prefill curve and server probes | 7 | 1.0 |
 | E2 low-bit shared-prefix attention (kernels, benchmark, answers) | 7 | 0.6 |
 | E6 profiling (A100, A40, L40S, serving) | 4 | 0.3 |
-| **Total** | **64** | **56.8** |
+| Environment setup jobs that were given a GPU | 6 | 0.2 |
+| **Total** | **70** | **57.0** |
 
-By GPU: 53.8 A40-hours, 2.8 A100-hours, 0.3 L40S-hours. The results on this page used about 40 of
+By GPU: 53.9 A40-hours, 2.9 A100-hours, 0.3 L40S-hours. The E7/E8 follow-up campaign (63 A40
+replays, submitted 2026-12-30) is not yet included. The results on this page used about 40 of
 them; about 30% went to the superseded runs. Recording the V100 trace predates these logs and is not
 counted.
 

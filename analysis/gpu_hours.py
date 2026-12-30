@@ -49,6 +49,8 @@ def experiment(name, jobid):
         return "Prefill curve and probes"
     if name in ("fc_replay", "fc_policies", "fc_sota"):
         return "Earlier replays (before the one-replay-per-job design)"
+    if name == "fc_setup":
+        return "Environment setup"
     return "Other"
 
 
