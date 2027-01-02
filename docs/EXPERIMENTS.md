@@ -189,6 +189,27 @@ which the paper's pool-size figure needs. H17 and H20 decide the paper's claim a
 fail, the honest statement is "fork-aware retention matches the best built-in policy and explains
 why it works", not "beats SOTA".
 
+## E7/E8 results (run 2026-12-30/31, jobs 17242013-17242076; added after the runs)
+
+63 of 63 replays valid (V1, V2). Verdicts scored by `analysis/followup_report.py`; 3 of 9 came out
+as predicted.
+
+| ID | Predicted | Verdict | Evidence |
+|---|---|---|---|
+| H15 | PASS | FAIL | fork-aware at 10K: sim 16.9% vs GPU 13.0% (others within 1.7) |
+| H16 | PASS | PASS | fork-aware - LRU at 10K = +8.9 [+7.7, +10.1] |
+| H17 | FAIL | PASS | fork-aware - LFU at 10K = +6.2 [+5.2, +7.2] |
+| H18 | PASS | FAIL | LRU at 40K = 31.5% vs ceiling 36.7% |
+| H19 | PASS | FAIL | fork-aware - LRU, 7B trace 20K = +4.9 [+4.1, +5.8] |
+| H20 | FAIL | FAIL | 10K: +0.1 [-1.1, +1.4]; 20K: -9.5 [-10.2, -8.9] |
+| H21 | PASS | PASS | TTL 7B 20K: GPU 27.4% vs sim 17.7% |
+| H22 | PASS | PASS | uncapped radix 7B: 47.4% vs sim 47.5% |
+| H23 | PASS | FAIL | TTFT p50 fork-aware - LRU at 10K = -4 ms [-9, +1] |
+
+Deviation noted after the run: E8 at 10K is overloaded (TTFT p50 2.7-2.9 s; server queue non-empty
+64% of the time, KV pool at 100%, requests pre-empted), so its H20 component measures admission under
+pool exhaustion rather than eviction policy. The 20K component decides H20 either way.
+
 ## Phase 2. AgentFork-Trace (CPU, `slurm/agentfork_trace.sbatch`)
 
 See `docs/AGENTFORK_TRACE.md`. The characterization is descriptive (no pass rules). Release copies

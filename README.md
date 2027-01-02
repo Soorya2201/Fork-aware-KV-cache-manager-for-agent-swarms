@@ -22,7 +22,9 @@ prefix of each idle agent's context that its next call will reuse served **33.4%
 tokens from cache, against 7.9% for SGLang's default LRU (4.2x)**. It also cut median
 time-to-first-token from 317 ms to 251 ms. With an uncapped pool, 36.7% is reachable. **It does not
 beat SGLang's LFU policy** (34.5% ± 0.1%). This comparison was pre-registered as our main
-hypothesis, and it failed.
+hypothesis, and it failed. A pre-registered follow-up (63 more replays) found that it **does beat LFU
+when memory is tighter**: 13.0% vs 6.9% at a 10K-token pool, +6.2 points [+5.2, +7.2]. **On a
+second workload, LFU beats it** by 9.5 points (42.5% vs 33.0% at 20K tokens).
 
 ![Simulator and GPU results](docs/figures/headline.png)
 
@@ -38,24 +40,31 @@ line is the uncapped-pool ceiling.*
 2. **Fork-aware retention recovers most of the gap, and frequency-based eviction already does
    too.** Our fork-aware policy reaches 33.4% and LFU reaches 34.5%. Both come within 3.3 points of
    the uncapped ceiling and match it on median TTFT (249-251 ms vs 250 ms).
-3. **The simulator predicts the real server, with one exception.** For five of the six policies
-   both implement (LRU, ski rental, Continuum-style TTL, distribution-aware, fork-aware), the
-   simulator's prediction for the same pool lands within 2.8 points of the 3-replay GPU mean. Plain
-   TTL pinning is the exception (7.2% predicted, 20.7% measured).
-4. **Low-bit shared-prefix attention saves memory but not time on A100 or A40.** Our Triton kernel
+3. **Which of the two wins depends on memory and workload.** At a 10K-token pool, fork-aware
+   retention beats LFU by 6.2 points (13.0% vs 6.9%). On a second trace of the same application
+   (20 short sessions instead of 2 long ones), LFU beats it by 9.5 points at 20K tokens. At 40K
+   tokens all predictive and frequency-based policies sit within 1.3 points of the ceiling.
+4. **The simulator predicts the real server on the first workload, not the second.** On the
+   original trace, for the policies both implement, the simulator lands within 2.8 points of the
+   GPU mean at 20K tokens and within 3.9 points at 10K and 40K. Plain TTL pinning is an exception
+   on both traces. On the second trace at 20K tokens it misses by 10-12 points in both directions
+   (LRU 17.5% predicted vs 28.1% measured; fork-aware 45.1% vs 33.0%), although it predicts the
+   uncapped ceiling exactly (47.5% vs 47.4%).
+5. **Low-bit shared-prefix attention saves memory but not time on A100 or A40.** Our Triton kernel
    reads the shared prefix once per fork group in INT8 or INT4. That cuts prefix bytes to
    0.52x/0.30x of FP16 and keeps answers within the run-to-run noise floor at INT8. It is still
    slower than FlashInfer's cascade kernel overall: a geometric mean of 0.53x on A100, 0.73x on
    A40 and 0.95x on L40S. INT8 matches or beats it on 3 of 7 shapes on the L40S, INT4 on 2. On the
    A100 the prefix kernel takes 79% of INT8 kernel time at 32 forks while reading fewer bytes, so
    dequantization, not memory traffic, sets the speed.
-5. **In end-to-end serving, launch overhead dominates.** Our prototype attention backend issues
+6. **In end-to-end serving, launch overhead dominates.** Our prototype attention backend issues
    1,304 kernel launches per decode step against 340 for stock Triton. The GPU sits idle 64% of
    the step at INT8, and decode throughput is 0.52-0.68x of stock Triton at 16-32 forks.
 
 ## Results
 
-All GPU results come from one pre-registered campaign on USC CARC, completed 2026-12-27.
+All GPU results come from two pre-registered campaigns on USC CARC: the main campaign (E1-E6),
+completed 2026-12-27, and a follow-up (E7/E8), completed 2026-12-31.
 Software: SGLang 0.5.10.post1, PyTorch 2.9.1, Triton 3.5.1, FlashInfer 0.6.7.post3. The model is
 Qwen2.5-7B-Instruct in bf16 unless noted. The pass/fail rule for every hypothesis was committed to
 [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) before the jobs were submitted.
@@ -102,6 +111,51 @@ TTL pinning is the one policy where simulator and GPU disagree (7.2% vs 20.7%), 
 yet explained the gap. Both use one TTL for all contexts (1.25x the mean idle gap), because
 SGLang's radix tree carries no agent ids. All replays use the prefill curve measured on the same
 A40 in this campaign.
+
+### E7/E8. Other pool sizes and a second workload
+
+Same job as E1 (one replay per job, A40, Qwen2.5-7B, 3 repeats), run 2026-12-30/31. All 63 of 63
+replays passed V1 and V2. E7 replays the E1 trace with the pool at 10K and 40K tokens. E8 replays a
+second trace of the same application, recorded separately: 20 sessions of 6 rounds (1,560 calls,
+2.90M prompt tokens) instead of 2 sessions of 46 rounds. The simulator's predictions were committed
+before any job ran. Simulator column is blank for LFU, which the simulator does not implement.
+
+| Policy | E7, 10K pool | sim | E7, 40K pool | sim | E8, 20K pool | sim |
+|---|---:|---:|---:|---:|---:|---:|
+| SGLang LRU | 4.2% ± 0.1 | 3.6% | 31.5% ± 0.1 | 33.2% | 28.1% ± 0.2 | 17.5% |
+| TTL pinning, no cost gate | 8.1% ± 0.4 | 3.7% | 34.5% ± 0.9 | 33.3% | 27.4% ± 0.5 | 17.7% |
+| SGLang LFU | 6.9% ± 0.6 | | 36.4% ± 0.0 | | **42.5% ± 0.4** | |
+| Ours: distribution-aware | 8.3% ± 0.4 | 8.7% | 35.4% ± 0.6 | 35.7% | 29.7% ± 0.5 | 28.5% |
+| Ours: fork-aware | **13.0% ± 1.2** | 16.9% | **36.6% ± 0.0** | 36.6% | 33.0% ± 0.8 | 45.1% |
+| Uncapped radix (ceiling) | 36.7% (E1) | | 36.7% (E1) | | 47.4% ± 0.0 | 47.5% |
+
+Pre-registered hypotheses (3 of 9 as predicted; 4 pass, 5 fail):
+
+| ID | Hypothesis | Predicted | Verdict | Evidence |
+|---|---|---|---|---|
+| H15 | E7: simulator within 3 points of GPU for LRU, distribution-aware, fork-aware | PASS | **FAIL** | fork-aware at 10K over-predicted by 3.9 |
+| H16 | E7 10K: fork-aware beats LRU by ≥ 5 points | PASS | PASS | +8.9 [+7.7, +10.1] |
+| H17 | E7 10K: fork-aware beats LFU by ≥ 5 points | FAIL | **PASS** | +6.2 [+5.2, +7.2] |
+| H18 | E7 40K: every policy within 4 points of the ceiling | PASS | **FAIL** | LRU 31.5% vs 36.7% |
+| H19 | E8 20K: fork-aware beats LRU by ≥ 20 points | PASS | **FAIL** | +4.9 [+4.1, +5.8] |
+| H20 | E8: fork-aware beats LFU by ≥ 5 points at 10K or 20K | FAIL | FAIL | 20K: −9.5 [−10.2, −8.9] |
+| H21 | E8 20K: GPU TTL exceeds the simulator's by > 5 points | PASS | PASS | 27.4% vs 17.7% |
+| H22 | E8: uncapped radix within 2 points of the simulator's unbounded cache | PASS | PASS | 47.4% vs 47.5% |
+| H23 | E7 10K: fork-aware lowers median TTFT vs LRU | PASS | **FAIL** | −4 ms [−9, +1] |
+
+Median TTFT follows the cache only where it separates the policies: at E8 20K, LFU's 228 ms vs
+247 ms for fork-aware. At E7 10K every policy is at 314-320 ms, because 13% cached still leaves
+most of each prompt to prefill.
+
+**E8 at 10K tokens is overloaded and we do not use it to rank policies.** Median TTFT there is
+2.7-2.9 s against about 0.25 s everywhere else. The server logs show requests waiting in the queue
+64% of the time, the KV pool reaching 100% and requests being pre-empted, which never happens in the
+other conditions. All five policies land within 2.1 points of each other (14.6-16.7%).
+
+Why LFU wins on the second trace is not yet tested. One candidate: 9.0 of its 47.5 points of reuse
+cross sessions (round-1 prompts repeat across its 20 sessions, against 2 sessions in the first
+trace). Blocks shared by every session are the most frequently hit, which favours LFU, while our
+policies predict each agent's own return.
 
 ### E2. Low-bit shared-prefix decode attention
 
@@ -195,10 +249,11 @@ offset is removed.
 
 All GPU work ran on USC CARC (Discovery cluster), one GPU per job. Totals count every job that
 started, including failed and cancelled ones. They come from the cluster's SLURM accounting
-(`sacct`, pulled 2026-12-30 by `slurm/gpu_hours.sh`, which runs `analysis/gpu_hours.py`).
+(`sacct`, pulled 2027-01-01 by `slurm/gpu_hours.sh`, which runs `analysis/gpu_hours.py`).
 
 | Experiment | Jobs | GPU-hours |
 |---|---:|---:|
+| E7/E8 follow-up (pool sizes, second workload) | 63 | 55.6 |
 | E1 eviction campaign (10 policies x 3 repeats, one replay per job) | 30 | 36.0 |
 | Earlier replays, before the one-replay-per-job design (superseded, see [protocol](#experimental-protocol)) | 11 | 16.7 |
 | E3 7B agent traces | 5 | 2.3 |
@@ -206,11 +261,11 @@ started, including failed and cancelled ones. They come from the cluster's SLURM
 | E2 low-bit shared-prefix attention (kernels, benchmark, answers) | 7 | 0.6 |
 | E6 profiling (A100, A40, L40S, serving) | 4 | 0.3 |
 | Environment setup jobs that were given a GPU | 6 | 0.2 |
-| **Total** | **70** | **57.0** |
+| **Total** | **133** | **112.6** |
 
-By GPU: 53.9 A40-hours, 2.9 A100-hours, 0.3 L40S-hours. The E7/E8 follow-up campaign (63 A40
-replays, submitted 2026-12-30) is not yet included. The results on this page used about 40 of
-them; about 30% went to the superseded runs. Recording the V100 trace predates these logs and is not
+By GPU: 109.4 A40-hours, 2.9 A100-hours, 0.3 L40S-hours. The results on this page used about 96
+of them; 16.7 went to the superseded runs. A first submission of the follow-up was cancelled
+before any job started and used no GPU time. Recording the V100 trace predates these logs and is not
 counted.
 
 ## Method
@@ -312,9 +367,9 @@ bash slurm/campaign.sh                        # E1 stage 0 → gate → stage 1,
 The campaign submits about 40 jobs and needs about 37 A40-hours plus a few A100/L40S hours. Details:
 [docs/CARC_RUNBOOK.md](docs/CARC_RUNBOOK.md).
 
-The follow-up campaign tests the two main limitations below: one pool size and one workload.
-It is pre-registered in [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) (E7, E8; hypotheses H15-H23,
-with simulator predictions written down before any job ran):
+The follow-up campaign (E7/E8, results above) is pre-registered in
+[docs/EXPERIMENTS.md](docs/EXPERIMENTS.md) (hypotheses H15-H23, with simulator predictions written
+down before any job ran). `analysis/followup_report.py` scores it:
 
 ```bash
 DRY=1 bash slurm/campaign_followup.sh         # E7: V100 trace at 10K and 40K tokens (30 jobs, ~36 A40-h)
@@ -323,16 +378,19 @@ bash slurm/campaign_followup.sh               # E8: 7B trace at 10K, 20K, uncapp
 
 ## Limitations
 
-- **No improvement over the strongest baseline.** Fork-aware retention matches LFU but does not
-  beat it (H11). We have not yet characterized the workloads where the two diverge, for example
-  agents with uneven speaking frequency.
-- **One workload.** All E1 numbers come from one turn-based negotiation application with 13 agents
+- **No consistent improvement over the strongest baseline.** Fork-aware retention ties LFU at
+  20K tokens (H11), beats it at 10K on the first trace (H17) and loses to it on the second trace
+  (H20). Which workload properties decide this is not yet tested.
+- **One application.** Both traces come from one turn-based negotiation application with 13 agents
   and no external tool calls. Tool-heavy agents have different idle-gap distributions.
-- **One model and one pool size on the GPU.** E1 uses Qwen2.5-7B at a 20K-token pool. The
-  simulator covers other pool sizes, and the GPU does not yet.
+- **One model on the GPU.** All replays use Qwen2.5-7B on an A40, at pools of 10K-40K tokens.
+- **The simulator is not yet trustworthy for new workloads.** It tracks the GPU on the first trace
+  but misses by 10-12 points on the second (finding 4), so its predictions alone should not be
+  used to choose a policy for a new workload.
 - **Policies in SGLang see radix-tree nodes, not agents.** SGLang's radix tree carries no agent
   ids, so the in-engine policies use one fitted threshold for all contexts where the simulator
-  can track each agent. The TTL gap between simulator and GPU is not yet explained.
+  can track each agent. The TTL gap between simulator and GPU repeats on the second trace (H21) and
+  is not yet explained.
 - **The low-bit kernel is a prototype.** It is slower than FlashInfer on A100 and A40. The SGLang
   backend keeps the FP16 prefix alongside the quantized copy, so its memory savings are
   kernel-level only, and it requires `--disable-cuda-graph`.

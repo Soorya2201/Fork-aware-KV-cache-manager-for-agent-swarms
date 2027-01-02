@@ -35,8 +35,11 @@ A40. A recorded 13-agent workload (1{,}190 calls, 2.56M prompt tokens) is replay
 capped at 20K tokens. Fork-aware retention serves 33.4\%\,$\pm$\,0.8\% of prompt tokens from cache
 against 7.9\% for SGLang's LRU (4.2$\times$) and cuts median time-to-first-token from 317 to
 251\,ms. It does not beat SGLang's LFU policy (34.5\%\,$\pm$\,0.1\%). That comparison was our
-pre-registered main hypothesis, and it failed. An event-driven simulator predicts the GPU result
-within 2.8 points for five of six policies. We also build low-bit (INT8/INT4) shared-prefix decode
+pre-registered main hypothesis, and it failed. A pre-registered follow-up of 63 replays shows
+that the comparison depends on memory and workload. At a 10K-token pool fork-aware retention beats
+LFU by 6.2 points (13.0\% vs 6.9\%). On a second trace of the same application, LFU beats it by 9.5
+points. An event-driven simulator predicts the GPU result within 2.8 points for five of six
+policies on the first trace, but misses by 10--12 points on the second. We also build low-bit (INT8/INT4) shared-prefix decode
 attention in Triton. It cuts prefix bytes to 0.52$\times$/0.30$\times$ of FP16 and keeps answers
 within the noise floor at INT8. It is slower than FlashInfer's cascade kernel on A100 and A40,
 because dequantization, not memory traffic, sets its speed.
@@ -79,7 +82,8 @@ it. We make four contributions.
 
 The results are mixed, and we report them as such. Fork-aware retention recovers most of the gap
 between LRU and an uncapped cache (7.9\% to 33.4\%, against a 36.7\% ceiling). LFU recovers it too,
-and our policy does not beat LFU. The low-bit kernel saves memory but not time on the A100 and the
+and at that pool our policy does not beat LFU. With less memory it does, by 6.2 points; on a
+second workload LFU wins by 9.5 points (\S\ref{sec:followup}). The low-bit kernel saves memory but not time on the A100 and the
 A40.
 
 \section{Workload}
@@ -277,6 +281,62 @@ measured. Both use the same single TTL, and we have not yet explained the gap.
 99--100\% busy throughout every replay, so energy follows wall time and does not separate the
 policies at this load.
 
+\section{Other pool sizes and a second workload}
+\label{sec:followup}
+
+E1 leaves two questions open: whether the tie with LFU holds at other pool sizes, and whether the
+results transfer to a second workload. We pre-registered nine further hypotheses (H15--H23), with
+the simulator's prediction for every condition, before running 63 more replays under the same
+protocol. E7 replays the E1 trace with the pool at 10K and 40K tokens. E8 replays the 7B trace
+(Table~\ref{tab:trace}), 20 sessions of 6 rounds, at 10K and 20K tokens and uncapped. All 63 replays
+passed V1 and V2. Table~\ref{tab:followup} gives the results.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Prompt tokens served from cache, mean $\pm$ 95\% CI over 3 isolated replays, with the
+simulator's pre-registered prediction (the simulator has no LFU). The ceiling is the uncapped radix
+cache (E1 for the first trace).}
+\label{tab:followup}
+\resizebox{\linewidth}{!}{\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{2}{c}{First trace, 10K} & \multicolumn{2}{c}{First trace, 40K} & \multicolumn{2}{c}{7B trace, 20K} \\
+Policy & GPU & sim & GPU & sim & GPU & sim \\
+\midrule
+SGLang LRU & 4.2 $\pm$ 0.1 & 3.6 & 31.5 $\pm$ 0.1 & 33.2 & 28.1 $\pm$ 0.2 & 17.5 \\
+TTL pinning, no cost gate & 8.1 $\pm$ 0.4 & 3.7 & 34.5 $\pm$ 0.9 & 33.3 & 27.4 $\pm$ 0.5 & 17.7 \\
+SGLang LFU & 6.9 $\pm$ 0.6 & & 36.4 $\pm$ 0.0 & & \textbf{42.5} $\pm$ 0.4 & \\
+Ours: distribution-aware & 8.3 $\pm$ 0.4 & 8.7 & 35.4 $\pm$ 0.6 & 35.7 & 29.7 $\pm$ 0.5 & 28.5 \\
+Ours: fork-aware & \textbf{13.0} $\pm$ 1.2 & 16.9 & \textbf{36.6} $\pm$ 0.0 & 36.6 & 33.0 $\pm$ 0.8 & 45.1 \\
+\midrule
+Uncapped radix (ceiling) & 36.7 & & 36.7 & & 47.4 $\pm$ 0.0 & 47.5 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{itemize}
+\item \textbf{Tighter memory separates fork-aware retention from LFU.} At 10K tokens fork-aware
+retention beats LRU by 8.9 points [7.7, 10.1] (H16) and LFU by 6.2 points [5.2, 7.2] (H17). We had
+predicted H17 would fail. Median TTFT does not move (314--320\,ms for every policy; H23 fails),
+because 13\% cached still leaves most of each prompt to prefill.
+\item \textbf{With ample memory the policies converge.} At 40K tokens LFU, distribution-aware and
+fork-aware retention sit within 1.3 points of the ceiling. LRU still loses 5.2 points (H18 fails).
+\item \textbf{On the second workload LFU wins.} At 20K tokens LFU reaches 42.5\% against 33.0\% for
+fork-aware retention ($-9.5$ [$-10.2$, $-8.9$]; H20), and fork-aware retention beats LRU by only 4.9
+points (H19 fails). LFU also gives the lowest median TTFT (228\,ms against 247\,ms). We have not
+tested why. One candidate is that 9.0 of this trace's 47.5 points of reuse cross sessions: round-1
+prompts repeat across its 20 sessions. Blocks every session hits are the most frequently hit, which
+favours LFU, while our policies predict each agent's own return.
+\item \textbf{The simulator does not transfer.} On the first trace it stays within 3.9 points of
+the GPU at 10K and 40K (H15 fails only on that 3.9). On the 7B trace at 20K it misses by 10--12
+points in both directions, under-predicting LRU and over-predicting fork-aware retention, although
+it predicts the uncapped ceiling exactly (47.5\% vs 47.4\%; H22). The TTL gap from E1 repeats (H21).
+\item \textbf{The 7B trace at 10K tokens is overloaded.} Median TTFT is 2.7--2.9\,s. The server
+queue is non-empty 64\% of the time, the KV pool reaches 100\% and requests are pre-empted, none of
+which occurs in other conditions. All policies land at 14.6--16.7\%, and we do not use this
+condition to rank them.
+\end{itemize}
+
 \section{Low-bit shared-prefix attention}
 \label{sec:kernels}
 
@@ -333,13 +393,13 @@ per query block.
 \section{Limitations}
 
 \begin{itemize}
-\item \textbf{No improvement over the strongest baseline.} Fork-aware retention matches LFU but
-does not beat it. We have not yet characterized workloads where they diverge, such as agents with
-uneven speaking frequency.
-\item \textbf{One workload, one pool size, one model on the GPU.} The GPU numbers come from one
-turn-based application without tool calls, at one pool size. A follow-up campaign is
-pre-registered (pool sizes of 10K and 40K tokens, and the second trace), with simulator
-predictions written down before it runs.
+\item \textbf{No consistent improvement over the strongest baseline.} Fork-aware retention ties
+LFU at 20K tokens, beats it at 10K on the first trace and loses to it on the second. We have not
+tested which workload property decides this.
+\item \textbf{One application, one model.} Both traces come from one turn-based application
+without tool calls, and all replays use Qwen2.5-7B on an A40.
+\item \textbf{The simulator is not validated across workloads.} It misses by 10--12 points on the
+second trace, so its predictions alone should not be used to pick a policy for a new workload.
 \item \textbf{Agent identity is invisible to the engine.} SGLang policies act on radix nodes, and
 the per-agent policies in the simulator are approximated with one threshold.
 \item \textbf{The kernels are a prototype.} The SGLang backend keeps the FP16 prefix alongside the
@@ -367,18 +427,19 @@ Code, the simulator, SGLang plugins, kernels, SLURM jobs and the pre-registered 
 public. A synthetic trace in the same format lets the simulator pipeline run without the private
 data. The recorded traces come from a system used with real stakeholders. They will be released as
 an anonymized dataset (re-keyed hashes, renumbered sessions, relative times) only with the approval
-of the system's principal investigator. The experiments used 57.0 GPU-hours on the USC CARC
-cluster: 53.9 on A40, 2.9 on A100 and 0.3 on L40S.
+of the system's principal investigator. The experiments used 112.6 GPU-hours on the USC CARC
+cluster: 109.4 on A40, 2.9 on A100 and 0.3 on L40S.
 
 \section{Conclusion}
 
 Turn-based multi-agent workloads defeat recency-based KV eviction. On a 20K-token pool, LRU keeps
 7.9\% of prompt tokens where an uncapped cache keeps 36.7\%. Treating each idle agent as a
 ski-rental problem, and keeping only the prefix its next call will reuse, recovers most of that gap
-inside a production engine and brings TTFT down to the uncapped level. LFU does the same, which suggests
-that on this workload frequency already encodes the return order. The remaining questions are
-which workloads separate predictive from frequency-based retention, and whether low-bit prefix
-attention can pay for its dequantization.
+inside a production engine and brings TTFT down to the uncapped level. LFU does the same at that
+pool. Fork-aware retention pulls ahead of LFU when memory is tighter, and falls behind it on a
+second workload where reuse crosses sessions. The remaining questions are which workload properties
+separate predictive from frequency-based retention, why the simulator does not transfer between
+traces, and whether low-bit prefix attention can pay for its dequantization.
 
 \bibliographystyle{plainnat}
 \bibliography{refs}
